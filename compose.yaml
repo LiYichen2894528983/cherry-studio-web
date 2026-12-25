@@ -1,0 +1,32 @@
+services:
+  cherry:
+    image: ${CHERRY_IMAGE:-cherry-studio-web:local}
+    build:
+      context: .
+      args:
+        CHERRY_BASE_REGISTRY: ${CHERRY_BASE_REGISTRY:-docker.io/library}
+        CHERRY_DEB_URL: ${CHERRY_DEB_URL:-}
+    init: true
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      CHERRY_PORT: ${CHERRY_PUBLISH_PORT:-8080}
+      CHERRY_BIND: ${CHERRY_PUBLISH_BIND:-0.0.0.0}
+      CHERRY_PASSWORD: ${CHERRY_PASSWORD:-}
+      CHERRY_ORIGIN: ${CHERRY_ORIGIN:-}
+      CHERRY_MIRROR_HOSTS: ${CHERRY_MIRROR_HOSTS:-}
+      CHERRY_RELEASE_URL: ${CHERRY_RELEASE_URL:-}
+      CHERRY_SOURCE_URL: ${CHERRY_SOURCE_URL:-}
+      CHERRY_MCP_HTTP_URLS: ${CHERRY_MCP_HTTP_URLS:-}
+      CHERRY_MCP_STDIO: ${CHERRY_MCP_STDIO:-}
+      CHERRY_ELECTRON_SANDBOX: ${CHERRY_ELECTRON_SANDBOX:-0}
+      CHERRY_CHAT_MEMORY_DIR: ${CHERRY_CHAT_MEMORY_DIR:-}
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    shm_size: 256m
+    pids_limit: 256
+    volumes:
+      - cherry-data:/data
+volumes:
+  cherry-data:

@@ -1,0 +1,137 @@
+.cherry-web-account {
+  position: fixed;
+  right: 46px;
+  top: 7px;
+  z-index: 1000;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  border-radius: 6px;
+  color: inherit;
+  font: 12px/1.6 system-ui, sans-serif;
+  text-decoration: none;
+}
+
+/* First-run onboarding owns the whole top chrome (language + Skip). The fixed
+   Web settings link must not cover that Skip action on a narrow first screen. */
+body:has([data-onboarding-language-select]) .cherry-web-account {
+  display: none;
+}
+
+.cherry-web-notice {
+  position: fixed;
+  top: 54px;
+  left: 50%;
+  translate: -50% 0;
+  z-index: 1001;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  padding: 10px 14px;
+  border: 1px solid var(--border, GrayText);
+  border-radius: 8px;
+  background: var(--background, Canvas);
+  color: var(--foreground, CanvasText);
+  font: 13px/1.5 system-ui, sans-serif;
+}
+
+.cherry-web-notice button {
+  margin-left: auto;
+  font-size: 18px;
+}
+
+/* On small phones the open topic sidebar leaves a very narrow chat header.
+   Keep its sidebar toggle usable and hide the utility shortcuts it would cover. */
+@media (max-width: 440px) {
+  [data-ui="chat.app-shell"]:has([data-resource-list-pane][aria-hidden="false"])
+    [data-conversation-shell-topbar-right] {
+    display: none;
+  }
+}
+
+@media (max-width: 640px) {
+  html, body, #root, [data-ui="app.shell"] {
+    min-width: 0 !important;
+    max-width: 100%;
+  }
+  html, body, #root {
+    height: var(--cherry-viewport, 100dvh);
+    overflow: hidden;
+  }
+  [data-ui="app.content"] {
+    min-width: 0;
+  }
+  [data-ui="chat.composer"] {
+    max-width: 100%;
+    scroll-margin-bottom: env(safe-area-inset-bottom);
+  }
+  [data-ui="part:composer-input"] [contenteditable="true"] {
+    font-size: 16px;
+  }
+  .cherry-web-version {
+    display: none;
+  }
+}
+.cherry-transfer-stack {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 2147483000;
+  width: min(360px, calc(100vw - 32px));
+  display: grid;
+  gap: 8px;
+  pointer-events: none;
+}
+.cherry-transfer-card {
+  background: var(--background, Canvas);
+  color: var(--foreground, CanvasText);
+  border: 1px solid var(--border, GrayText);
+  border-radius: 10px;
+  padding: 12px 14px;
+  box-shadow: 0 4px 18px #0002;
+  font: 13px/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+.cherry-transfer-card progress { display: block; width: 100%; height: 10px; margin: 7px 0; accent-color: #4e9d6d; }
+
+/* Auto archive settings card (injected into Settings -> Archive). */
+.cherry-auto-archive {
+  margin: 0 0 18px;
+  padding: 14px 16px;
+  border: 1px solid var(--border, #3a3a3a);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--foreground, #fff) 3.5%, transparent);
+  color: var(--foreground, #eee);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.cherry-auto-archive-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cherry-auto-archive-title { font-size: 14px; font-weight: 600; }
+.cherry-auto-archive-desc { margin-top: 4px; color: var(--muted-foreground, #aaa); font-size: 12px; line-height: 1.6; }
+.cherry-auto-archive-controls {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border, #3a3a3a);
+}
+.cherry-auto-archive-check, .cherry-auto-archive-days { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.cherry-auto-archive input[type="checkbox"] { accent-color: var(--primary, #00b96b); width: 15px; height: 15px; margin: 0; }
+.cherry-auto-archive input[type="number"] {
+  width: 72px; height: 28px; padding: 2px 8px; border: 1px solid var(--border, #3a3a3a);
+  border-radius: 6px; background: transparent; color: var(--foreground, #eee); font: inherit;
+}
+.cherry-auto-archive input[type="number"]:focus-visible { outline: 1px solid var(--primary, #00b96b); outline-offset: 1px; }
+.caa-btn {
+  height: 28px; padding: 0 12px; border: 1px solid var(--border, #3a3a3a); border-radius: 7px;
+  background: transparent; color: var(--foreground, #eee); font: inherit; font-size: 12.5px; cursor: pointer;
+}
+.caa-btn:hover:not(:disabled) { background: var(--accent, rgba(255,255,255,.1)); }
+.caa-btn.caa-primary { border-color: var(--primary, #00b96b); background: var(--primary, #00b96b); color: var(--primary-foreground, #000); font-weight: 600; }
+.caa-btn:disabled { opacity: .55; cursor: wait; }
+.cherry-auto-archive-status { margin-top: 10px; color: var(--muted-foreground, #aaa); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+.cherry-web-toast {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 2147483600;
+  max-width: calc(100vw - 32px); padding: 9px 14px; border: 1px solid var(--border, #3a3a3a);
+  border-radius: 9px; background: var(--popover, #262626); color: var(--foreground, #eee);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .32); font: 13px/1.5 system-ui, sans-serif; pointer-events: none;
+}
+.cherry-web-toast[data-error="true"] { border-color: var(--destructive, #c33); color: var(--destructive, #e66); }

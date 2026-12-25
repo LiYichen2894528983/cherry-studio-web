@@ -1,0 +1,14 @@
+{
+  "tag": "v2.2.11",
+  "commit": "6db105e3e575aae1e969d04e8d0c827e26f1f48a",
+  "repository": "https://github.com/CherryHQ/cherry-studio",
+  "sourceSha256": "1f26cde4e7c95b5c0cfa5102449dcf7cd5f792f9d4894b70b60f9f14c0139020",
+  "arm64": {
+    "asset": "Cherry-Studio-2.2.11-linux-arm64.deb",
+    "sha256": "d5378666678a6552c69413b9e98af1764d06734a97728033e16c6d1b7b716b5c"
+  },
+  "amd64": {
+    "asset": "Cherry-Studio-2.2.11-linux-x64.deb",
+    "sha256": "d7ef5a1dc2b65adcfbaf905026f233ef2c70ea43a2ea07775f8e98079756cc05"
+  }
+}

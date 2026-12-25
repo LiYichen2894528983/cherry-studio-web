@@ -1,0 +1,75 @@
+:root {
+  color-scheme: light dark;
+  --background: #f6f7f8;
+  --surface: #fff;
+  --ink: #20252a;
+  --muted: #60676f;
+  --line: #dfe2e5;
+  --brand: #277a51;
+  --brand-ink: #fff;
+  --danger: #a62a38;
+  font: 15px/1.55 system-ui, "Microsoft YaHei", sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #161719;
+    --surface: #202124;
+    --ink: #f2f3f4;
+    --muted: #b6bbc1;
+    --line: #3c3f43;
+    --brand: #8fd2ad;
+    --brand-ink: #182a20;
+    --danger: #ff98a6;
+  }
+}
+html[data-theme="dark"] { color-scheme: dark; --background:#161719; --surface:#202124; --ink:#f2f3f4; --muted:#b6bbc1; --line:#3c3f43; --brand:#8fd2ad; --brand-ink:#182a20; --danger:#ff98a6; }
+html[data-theme="light"] { color-scheme: light; --background:#f6f7f8; --surface:#fff; --ink:#20252a; --muted:#60676f; --line:#dfe2e5; --brand:#277a51; --brand-ink:#fff; --danger:#a62a38; }
+* { box-sizing: border-box; }
+body { display: grid; place-items: center; min-height: 100svh; margin: 0; padding: 28px 16px; background: var(--background); color: var(--ink); }
+main { width: min(100%, 620px); }
+section { border: 1px solid var(--line); border-radius: 16px; background: var(--surface); padding: clamp(24px, 6vw, 42px); }
+.login { width: min(100%, 410px); margin-inline: auto; }
+.logo { display: block; margin-block-end: 16px; }
+h1 { margin: 0; font-size: clamp(23px, 5vw, 28px); letter-spacing: -.035em; line-height: 1.2; }
+h2 { margin: 0; font-size: 16px; }
+p { margin: 8px 0; }
+.secondary { color: var(--muted); }
+label { display: block; margin: 14px 0 6px; font-weight: 600; }
+input, button { min-height: 42px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; color: inherit; background: var(--surface); font: inherit; }
+input { width: 100%; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+button { cursor: pointer; padding-inline: 16px; font-weight: 600; }
+button:disabled { opacity: .6; cursor: wait; }
+button:hover:not(:disabled) { filter: brightness(.94); }
+.primary { border-color: var(--brand); background: var(--brand); color: var(--brand-ink); }
+.login form { margin-top: 26px; }
+.login button { margin-top: 18px; width: 100%; }
+.error { color: var(--danger); }
+a { color: var(--brand); text-underline-offset: 3px; }
+.account h1 { margin: 14px 0 20px; }
+.versions { margin: 0; }
+.versions div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--line); padding: 9px 0; }
+dd { margin: 0; font-weight: 600; }
+.actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.account form { border-top: 1px solid var(--line); margin-top: 22px; padding-top: 20px; }
+.transfer-progress { margin-top: 14px; }
+.transfer-progress progress { width: 100%; height: 12px; accent-color: var(--brand); }
+.transfer-progress p { font-size: 13px; color: var(--muted); overflow-wrap: anywhere; }
+
+.check { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.check input { width: auto; min-height: 0; margin: 0; accent-color: var(--brand); }
+input[type="number"] { width: 100%; }
+
+/* Embedded Web settings panels shown inside Studio settings (same-origin iframe). */
+body:has(.account[data-embed]){display:block;min-height:100svh;padding:22px clamp(16px,4vw,32px) 40px;background:var(--background)}
+main:has(.account[data-embed]){width:min(100%,860px);margin-inline:auto}
+.account[data-embed]{border:0;border-radius:0;background:transparent;padding:0}
+.account[data-embed]>a,.account[data-embed]>h1{display:none}
+.account[data-embed]>[data-account-panel]{display:none}
+.account[data-embed="service"]>[data-account-panel="service"]{display:block}
+.account[data-embed="backup"]>[data-account-panel="backup"]{display:block}
+.account[data-embed] form{margin-top:18px;padding-top:18px}
+.account[data-embed] [data-account-panel]>form:first-child{border-top:0;margin-top:0;padding-top:0}
+.account[data-embed] [data-account-panel]>.actions:first-child{margin-top:0}
+.account[data-embed] .logout{display:none}
+.account[data-embed="service"] .logout{display:block;margin-top:22px;padding-top:18px;border-top:1px solid var(--line)}

@@ -1,0 +1,16 @@
+{
+  "name": "cherry-studio-web",
+  "version": "0.1.42",
+  "private": true,
+  "license": "AGPL-3.0-only",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "source:download": "node scripts/download-source.cjs"
+  },
+  "dependencies": {
+    "ws": "8.21.0"
+  }
+}
