@@ -7,7 +7,7 @@
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933)](#)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
 
-![Cherry Studio Web 主界面](docs/screenshots/main-desktop.png)
+![Cherry Studio Web 主界面](https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/main-desktop.png)
 
 ## 目录
 
@@ -47,29 +47,31 @@ Cherry Studio Web 面向希望把 Cherry Studio 放在自己的 Linux 服务器�
 
 ## 界面预览
 
+<!-- 截图使用固定提交的 jsDelivr 地址，GitHub 会经图片代理/CDN 加载，避免 raw.githubusercontent.com 偶发 503 导致图片不显示。 -->
+
 手机端聊天界面（393px 视口，展示 8 个固定工具自动换行）：
 
 <p align="center">
-  <img src="docs/screenshots/mobile-chat.png" alt="Cherry Studio Web 手机端聊天界面" width="320">
+  <img src="https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/mobile-chat.png" alt="Cherry Studio Web 手机端聊天界面" width="320">
 </p>
 
 手机端抽屉底部：原生 Studio 账户菜单入口、Web 设置与关闭侧栏：
 
 <p align="center">
-  <img src="docs/screenshots/mobile-drawer.png" alt="Cherry Studio Web 手机端抽屉底部操作" width="320">
+  <img src="https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/mobile-drawer.png" alt="Cherry Studio Web 手机端抽屉底部操作" width="320">
 </p>
 
 手机端 Studio 设置子页：模型服务列表全宽，点入后全宽详情并显示“返回列表”：
 
 <p align="center">
-  <img src="docs/screenshots/mobile-provider-list.png" alt="Cherry Studio Web 手机端模型服务列表全宽" width="300">
-  <img src="docs/screenshots/mobile-provider-detail.png" alt="Cherry Studio Web 手机端模型服务详情全宽并带返回列表" width="300">
+  <img src="https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/mobile-provider-list.png" alt="Cherry Studio Web 手机端模型服务列表全宽" width="300">
+  <img src="https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/mobile-provider-detail.png" alt="Cherry Studio Web 手机端模型服务详情全宽并带返回列表" width="300">
 </p>
 
 手机端 Studio 通知中心（从原生菜单“通知”打开）：
 
 <p align="center">
-  <img src="docs/screenshots/mobile-notify.png" alt="Cherry Studio Web 手机端通知中心" width="320">
+  <img src="https://cdn.jsdelivr.net/gh/LiYichen2894528983/cherry-studio-web@8e9eceb4e54b54dadd57912610a4cf10befa9d0a/docs/screenshots/mobile-notify.png" alt="Cherry Studio Web 手机端通知中心" width="320">
 </p>
 
 ## 快速开始
