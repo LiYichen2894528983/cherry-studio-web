@@ -1,5 +1,6 @@
 'use strict';
 const assert = require('node:assert/strict');
+const fs = require('node:fs');
 const { Readable, Writable } = require('node:stream');
 const { mkdtemp, rm } = require('node:fs/promises');
 const os = require('node:os');
@@ -39,4 +40,11 @@ test('staged image upload is served inline with its image MIME type for authenti
   assert.match(attachmentHeaders['Content-Disposition'], /^attachment;/);
   assert.equal(await files.fromStage(uploaded.id) !== null, true);
   assert.equal(await files.fromStage('../preview-test.png'), null);
+});
+
+test('pasted browser temporary paths resolve to their uploaded staged preview URL', () => {
+  const preload = fs.readFileSync(path.join(__dirname, '../public/preload.js'), 'utf8');
+  assert.match(preload, /pending\.uploadedPath = metadata\?\.path;/);
+  assert.match(preload, /if \(decoded\.startsWith\(temporaryPrefix\)\) \{/);
+  assert.match(preload, /return localAttachmentUrl\('file:\/\/' \+ pending\.uploadedPath, name \|\| pending\.name \|\| '', inline\);/);
 });

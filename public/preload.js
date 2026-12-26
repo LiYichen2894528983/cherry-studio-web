@@ -182,7 +182,10 @@
     if (!pending) throw new Error('附件已失效，请重新选择');
     if (!pending.uploaded) {
       if (!bytes && !pending.file) throw new Error('附件内容尚未写入');
-      pending.uploaded = upload(bytes || pending.file, pending.name).catch((error) => {
+      pending.uploaded = upload(bytes || pending.file, pending.name).then((metadata) => {
+        pending.uploadedPath = metadata?.path;
+        return metadata;
+      }).catch((error) => {
         pending.uploaded = undefined;
         throw error;
       });
@@ -194,6 +197,15 @@
     if (typeof value !== 'string' || !/^(?:file|cherry-media):/i.test(value)) return null;
     try {
       const decoded = decodeURIComponent(new URL(value).pathname);
+      // Pasted/dropped images keep their synthetic browser path in the
+      // composer token even after getTemporary() has uploaded them. Resolve
+      // that path to the real staged file so preview cards/dialogs do not try
+      // to load the browser-forbidden file:// URL.
+      if (decoded.startsWith(temporaryPrefix)) {
+        const pending = pendingFiles.get(decoded);
+        if (!pending?.uploadedPath) return null;
+        return localAttachmentUrl('file://' + pending.uploadedPath, name || pending.name || '', inline);
+      }
       const parts = decoded.split('/').filter(Boolean);
       const uuidPattern = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
       const fileName = parts[parts.length - 1] || '';

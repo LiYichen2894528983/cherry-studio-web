@@ -2,7 +2,7 @@
 
 > 在 Linux 服务器上自托管 Cherry Studio 的浏览器适配层：服务端运行官方 Electron Main，浏览器加载官方 React Renderer，数据继续保存在你自己的服务器上。
 
-[![Web](https://img.shields.io/badge/Web-v0.1.47-4e9d6d)](#)
+[![Web](https://img.shields.io/badge/Web-v0.1.48-4e9d6d)](#)
 [![Upstream](https://img.shields.io/badge/Upstream-v2.2.12-6c757d)](https://github.com/CherryHQ/cherry-studio/releases/tag/v2.2.12)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933)](#)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
@@ -235,12 +235,12 @@ python3 scripts/export-project.py
 
 ## 验证状态
 
-- Web 版本：`v0.1.47`（手机端 Studio 设置子页列表/详情二级导航、通知中心可见性修复）。
+- Web 版本：`v0.1.48`（修复直接粘贴图片的预览；保留手机端 Studio 设置子页与通知中心修复）。
 - 上游基线：Cherry Studio `v2.2.12`，提交 `947ccd131c09475d56b60d5c42ef23fd3d114d59`。
-- 自动测试：`npm test` 131/131；Eyes/Disclosure 独立测试 34/34。
-- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.47 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json` 与 `public/`。
-- Web 图片预览：真实 UI 验证中，上传测试 PNG 后悬停预览卡片与点击预览弹窗均可见，`/api/files/...inline=1&stage=1` 返回 `200 image/png`。
-- 部署：2026-12-26 已切换到 `cherry-studio-web:2.2.12-web0.1.47`（在 v0.1.46 镜像上增量更新 `package*.json` 与 `public/`）。生产实例 `/healthz` 返回 200 且容器 healthy，登录后 `/api/version` 返回 `web: v0.1.47`，在线 `workspace.css`/`preload.js` 包含移动端设置子页 split/back 规则与通知层压制修复并与源码哈希一致。旧镜像 `cherry-studio-web:2.2.12-web0.1.46`、`cherry-studio-web:2.2.12-web0.1.45`、`cherry-studio-web:2.2.12-web0.1.44` 与 `2.2.12-web0.1.43` 保留用于回滚。0.1.43 曾完成登录、版本接口、附件上传/下载、真实 UI 中文隐私提示冒烟；0.1.44/0.1.45 完成健康、登录、版本接口与移动端静态资源在线校验；0.1.46 完成原生 Studio 账户/设置入口与抽屉底栏修复；本轮 0.1.47 完成健康、登录、版本接口与修复后的在线静态资源校验。
+- 自动测试：`npm test` 132/132；Eyes/Disclosure 独立测试 34/34。
+- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.48 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json` 与 `public/`。
+- Web 图片预览（v0.1.48）：真实生产 UI 验证两种入口——通过“上传附件”选择 PNG、以及直接粘贴 PNG 截图——悬停预览卡片与点击预览弹窗均加载成功，`/api/files/...inline=1&stage=1` 返回 `200 image/png`（测试图 2552×1308）。此前粘贴截图仍保留 `file:///__cherry_browser_file__/...` 临时路径，浏览器禁止加载导致“图片预览失败”；现将浏览器临时路径映射到已完成上传的 `web-uploads` 文件，预览不再请求 `file://`。
+- 部署：2026-12-26 已切换到 `cherry-studio-web:2.2.12-web0.1.48`（在 v0.1.47 镜像上增量更新 `package*.json` 与 `public/`）。生产实例 `/healthz` 返回 200 且容器 healthy，登录后 `/api/version` 返回 `web: v0.1.48`，在线 `preload.js` 包含粘贴附件预览映射并与源码哈希一致。旧镜像 `cherry-studio-web:2.2.12-web0.1.47`、`cherry-studio-web:2.2.12-web0.1.46`、`cherry-studio-web:2.2.12-web0.1.45`、`cherry-studio-web:2.2.12-web0.1.44` 与 `2.2.12-web0.1.43` 保留用于回滚。0.1.43 曾完成登录、版本接口、附件上传/下载、真实 UI 中文隐私提示冒烟；0.1.44/0.1.45 完成健康、登录、版本接口与移动端静态资源在线校验；0.1.46 完成原生 Studio 账户/设置入口与抽屉底栏修复；0.1.47 完成手机端设置子页与通知中心修复；本轮 0.1.48 完成真实 UI 两种图片入口预览回归与测试会话/上传清理。
 - 移动端（v0.1.45）：使用包含 8 个固定工具的实际配置，在 320/360/390/393px 视口验证 9 个按钮（8 个固定工具 + 输入快捷面板）全部可见可点、无横向溢出；深色抽屉背景不透明，底部“Web 设置 / 关闭侧栏”按钮高 44px 且可点；Web 设置面板默认显示菜单，选择后全宽显示详情并可返回菜单；桌面 1440×900 保持原侧栏、单行工具栏与标签式设置。此前 390px 验证覆盖默认隐藏 48px 侧栏、聊天区全宽、遮罩/Esc 关闭。
 - 移动端 Studio 原生入口（v0.1.46）：在手机抽屉底部验证原生 Studio 账户按钮（44×44）可点，打开原生菜单“个人信息 / 订阅 / 通知 / 外观 / 导航 / 帮助 / 设置”7 项，每项高 44px 且可命中；点击“设置”进入 `/settings/profile`，返回按钮、设置、搜索设置均可点，返回后回到聊天。抽屉底部“Web 设置 / 关闭侧栏”为 body 级固定栏，经历 3 次开关循环、2400px 长列表内容、横竖屏切换及 320/360/390/393px 视口后仍可见可点；桌面 1440×900 原侧栏（48×900）与原生账户按钮保持正常，移动底栏隐藏。
 - 移动端 Studio 设置与通知（v0.1.47）：在 393×705 深色视口验证模型服务、智能体、工具提示词、数据四类子页：列表全宽 379px、详情初始隐藏；点击条目后详情全宽 379px 且出现 44px 高“返回列表”，返回后列表恢复全宽、详情隐藏；列表行高 40px，body 横向无溢出。320/360px 下模型服务列表/详情均为 306/346px 可用全宽。点击 Studio 原生菜单“通知”后，通知中心（原生 drawer，339×657，位于 x48/y42）中心命中在通知内容内、“全部标为已读”可点，会话抽屉/底栏/遮罩临时隐藏；Esc 关闭通知后恢复会话抽屉。桌面 1440×900 模型服务保持三栏并排（设置导航 + 250px 提供商列表 + 926px 详情），未注入移动 split/back，保持原样。
