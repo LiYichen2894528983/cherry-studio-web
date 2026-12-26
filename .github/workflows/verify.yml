@@ -21,6 +21,7 @@ jobs:
           CHERRY_SOURCE_URL: ${{ vars.CHERRY_SOURCE_URL }}
   linux:
     strategy:
+      fail-fast: false
       matrix:
         include:
           - arch: amd64

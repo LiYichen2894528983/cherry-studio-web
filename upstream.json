@@ -2,7 +2,7 @@
   "tag": "v2.2.12",
   "commit": "947ccd131c09475d56b60d5c42ef23fd3d114d59",
   "repository": "https://github.com/CherryHQ/cherry-studio",
-  "sourceSha256": "a1855d34935255cc521d87b549bd35d5c59d8516e36888277ccac0cc876d1c50",
+  "sourceSha256": "b4d649288bf1f5bf4e3f2efb30bd43721324ebbdf794821caf76160997e7b991",
   "arm64": {
     "asset": "Cherry-Studio-2.2.12-linux-arm64.deb",
     "sha256": "16357655857e18f2295b20832b78c50b2d5e9c7dc3cceaf1a7fd3b405614c01c"
