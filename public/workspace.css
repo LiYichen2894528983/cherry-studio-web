@@ -1,3 +1,7 @@
+.cherry-mobile-drawer-footer {
+  display: none;
+}
+
 .cherry-web-account {
   position: fixed;
   right: 46px;
@@ -135,3 +139,475 @@ body:has([data-onboarding-language-select]) .cherry-web-account {
   box-shadow: 0 6px 24px rgba(0, 0, 0, .32); font: 13px/1.5 system-ui, sans-serif; pointer-events: none;
 }
 .cherry-web-toast[data-error="true"] { border-color: var(--destructive, #c33); color: var(--destructive, #e66); }
+
+/* Mobile: collapse the permanent icon rail and use an off-canvas conversation
+   drawer. The class is set by preload.js for narrow screens and coarse-pointer
+   devices up to 1099px, matching the phone/tablet layout without touching the
+   bundled upstream React state. */
+html.cherry-mobile-ui,
+html.cherry-mobile-ui body,
+html.cherry-mobile-ui #root {
+  width: 100%;
+  max-width: 100%;
+  height: var(--cherry-viewport, 100dvh) !important;
+  max-height: var(--cherry-viewport, 100dvh) !important;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+html.cherry-mobile-ui [data-ui="app.shell"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 100% !important;
+  max-height: 100% !important;
+  min-height: 0 !important;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+}
+
+/* The upstream app always renders a 48px icon rail. On phones the rail must
+   not take layout width, but its real Studio account button (ui.icon-footer)
+   is kept alive and repositioned into the mobile drawer footer so its native
+   dropdown (订阅/通知/外观/导航/帮助/设置) continues to work unchanged. */
+html.cherry-mobile-ui [data-ui="app.sidebar"] {
+  display: block !important;
+  position: fixed !important;
+  left: 0;
+  bottom: 0;
+  width: 0 !important;
+  height: 0 !important;
+  z-index: 2147483110 !important;
+  background: transparent !important;
+  pointer-events: none !important;
+}
+
+html.cherry-mobile-ui [data-ui="app.sidebar"] [data-ui="ui.sidebar"] {
+  display: flex !important;
+  width: 0 !important;
+  height: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+  background: transparent !important;
+  pointer-events: none !important;
+  overflow: visible !important;
+}
+
+html.cherry-mobile-ui [data-ui="app.sidebar"] [data-ui="ui.sidebar"] > * {
+  display: none !important;
+}
+
+html.cherry-mobile-ui.cherry-mobile-drawer-open [data-ui="app.sidebar"] [data-ui="ui.sidebar"] > *:has([data-ui="ui.icon-footer"]) {
+  display: block !important;
+}
+
+html.cherry-mobile-ui.cherry-mobile-drawer-open [data-ui="ui.icon-footer"] {
+  display: flex !important;
+  position: fixed !important;
+  left: 12px !important;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 10px) !important;
+  z-index: 2147483130 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  pointer-events: auto !important;
+  background: transparent !important;
+}
+
+html.cherry-mobile-ui.cherry-mobile-drawer-open [data-ui="ui.icon-footer"]::after {
+  content: "Studio";
+  font-size: 10px;
+  line-height: 1;
+  color: var(--muted-foreground, #a1a1aa);
+  text-align: center;
+  margin-top: 2px;
+}
+
+html.cherry-mobile-ui.cherry-mobile-drawer-open [data-ui="ui.icon-footer"] button[aria-label="用户"],
+html.cherry-mobile-ui.cherry-mobile-drawer-open [data-ui="ui.icon-footer"] button[aria-label="User"] {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border: 1px solid var(--border, rgba(128, 128, 128, .28)) !important;
+  border-radius: 12px !important;
+  pointer-events: auto !important;
+}
+
+html.cherry-mobile-ui [data-radix-popper-content-wrapper] {
+  z-index: 2147483400 !important;
+}
+
+html.cherry-mobile-ui [data-ui="part:dropdown-menu-content"] {
+  z-index: 2147483400 !important;
+}
+
+html.cherry-mobile-ui [data-ui="part:dropdown-menu-content"] [role="menuitem"] {
+  min-height: 44px !important;
+  font-size: 15px !important;
+}
+
+html.cherry-mobile-ui [data-ui="app.shell-content"] {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+}
+
+html.cherry-mobile-ui .cherry-web-account {
+  top: calc(4px + env(safe-area-inset-top, 0px));
+  right: calc(46px + env(safe-area-inset-right, 0px));
+}
+
+html.cherry-mobile-ui [data-ui~="chat.composer"] {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.cherry-mobile-ui [data-ui~="chat.narrow-layout"] {
+  max-width: none !important;
+  width: 100% !important;
+}
+
+/* Off-canvas topic sidebar: only visible when upstream sets aria-hidden=false.
+   It overlays the chat instead of squeezing the conversation column. */
+html.cherry-mobile-ui [data-resource-list-pane][aria-hidden="true"] {
+  display: none !important;
+}
+
+html.cherry-mobile-ui [data-resource-list-pane][aria-hidden="false"] {
+  position: fixed !important;
+  top: env(safe-area-inset-top, 0px) !important;
+  bottom: env(safe-area-inset-bottom, 0px) !important;
+  left: 0 !important;
+  width: min(86vw, 320px) !important;
+  max-width: 86vw !important;
+  z-index: 2147483000 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  background: var(--sidebar, var(--card, Canvas)) !important;
+  color: var(--sidebar-foreground, var(--foreground, CanvasText)) !important;
+  box-shadow: 12px 0 32px rgba(0, 0, 0, .28);
+  border-top-right-radius: 14px;
+  border-bottom-right-radius: 14px;
+  overflow: hidden !important;
+}
+
+html.cherry-mobile-ui [data-resource-list-pane][aria-hidden="false"] > div:not([class*="resize-handle"]) {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: auto !important;
+  padding-bottom: 72px !important;
+  box-sizing: border-box !important;
+}
+
+html.cherry-mobile-ui [data-resource-list-pane][aria-hidden="false"] [data-ui~="chat.conversation-navigation-pane"] {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+html.cherry-mobile-ui.cherry-mobile-drawer-open .cherry-mobile-drawer-footer {
+  position: fixed;
+  left: 0;
+  bottom: env(safe-area-inset-bottom, 0px);
+  z-index: 2147483010;
+  width: min(86vw, 320px);
+  max-width: 86vw;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px 10px 64px;
+  border-top: 1px solid var(--border, rgba(128, 128, 128, .28));
+  border-bottom-right-radius: 14px;
+  background: var(--sidebar, var(--card, Canvas));
+  color: var(--sidebar-foreground, var(--foreground, CanvasText));
+  box-sizing: border-box;
+}
+
+html.cherry-mobile-ui .cherry-mobile-drawer-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 1px solid var(--border, rgba(128, 128, 128, .28));
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+html.cherry-mobile-ui .cherry-mobile-drawer-action:hover {
+  background: var(--accent, rgba(128, 128, 128, .15));
+}
+
+html.cherry-mobile-ui .cherry-mobile-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2147482999;
+  background: rgba(0, 0, 0, .42);
+  touch-action: none;
+}
+
+/* Mobile composer toolbar: upstream renders pinned shortcuts and quick-panel
+   in a single overflow-hidden row and squeezes them below ~6 icons. Give the
+   controls the full mobile width, let them wrap, and move the model/voice/send
+   group to its own row. */
+html.cherry-mobile-ui [data-composer-actions] {
+  height: auto !important;
+  min-height: 40px;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  row-gap: 4px;
+  column-gap: 8px;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+html.cherry-mobile-ui [data-composer-actions] > [data-composer-fit-group] {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 2px 3px 0 !important;
+  overflow: visible !important;
+}
+
+html.cherry-mobile-ui [data-composer-actions] > div:last-child {
+  flex: 0 0 100% !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  justify-content: flex-end !important;
+  min-width: 0 !important;
+}
+
+html.cherry-mobile-ui [data-composer-actions] > div:last-child > [data-composer-fit-group] {
+  flex: 0 1 auto !important;
+  margin: 0 !important;
+  padding: 2px 3px 0 !important;
+  min-width: 0 !important;
+  overflow: visible !important;
+  justify-content: flex-end;
+}
+
+html.cherry-mobile-ui [data-composer-actions] > [data-composer-fit-group]:first-child > [data-ui~="chat.composer-toolbar-controls"] {
+  flex-wrap: wrap !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto !important;
+  overflow: visible !important;
+  row-gap: 4px;
+  column-gap: 4px;
+}
+
+html.cherry-mobile-ui [data-ui~="chat.composer-toolbar-controls"] > div {
+  flex-wrap: wrap !important;
+  flex-shrink: 1 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  overflow: visible !important;
+  row-gap: 4px;
+  column-gap: 4px;
+}
+
+html.cherry-mobile-ui [data-ui~="chat.composer-toolbar-controls"] [data-ui="chat.composer-active-tool-controls"] {
+  overflow-x: visible !important;
+}
+
+/* Mobile Web settings: menu and detail are two separate full-width views.
+   Menu is shown first; choosing a section replaces it with the section view,
+   which has an explicit back-to-menu button and a close button. */
+html.cherry-mobile-ui .cherry-web-fallback-panel {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-header {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  padding: calc(12px + env(safe-area-inset-top, 0px)) 14px 14px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-title {
+  order: 1;
+  margin-right: auto;
+  font-size: 18px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-close {
+  order: 2;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-tabs {
+  order: 3;
+  display: flex;
+  flex: 0 0 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cw-line, #dfe2e5);
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-tab {
+  width: 100%;
+  justify-content: flex-start;
+  min-height: 48px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 15px;
+  text-align: left;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-frame {
+  display: none;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="detail"] .cherry-web-fallback-tabs {
+  display: none;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="detail"] .cherry-web-fallback-header {
+  gap: 8px;
+  min-height: 52px;
+  padding: calc(8px + env(safe-area-inset-top, 0px)) 10px 8px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cw-muted, #60676f);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="menu"] .cherry-web-fallback-back {
+  display: none;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="detail"] .cherry-web-fallback-title {
+  flex: 1;
+  min-width: 0;
+  margin-right: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel[data-mobile-view="detail"] .cherry-web-fallback-close {
+  flex-shrink: 0;
+  min-height: 44px;
+  padding: 0 12px;
+  font-size: 14px;
+}
+
+html.cherry-mobile-ui .cherry-web-fallback-panel.embedded .cherry-web-fallback-back {
+  display: none;
+}
+
+/* Mobile Studio settings subpages: provider, local agents, tools/prompts and
+   data use desktop master-detail panes (list 210px + detail remainder) that
+   become unusable at phone widths. Show the list full-width first, then the
+   chosen detail full-width with an injected back-to-list action. Desktop is
+   untouched because every rule is scoped to html.cherry-mobile-ui. */
+.cherry-mobile-settings-back {
+  display: none;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split] {
+  position: relative !important;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split="list"] > [data-cherry-mobile-role="detail"] {
+  display: none !important;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split="detail"] > [data-cherry-mobile-role="list"] {
+  display: none !important;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split] > [data-cherry-mobile-role="list"],
+html.cherry-mobile-ui [data-cherry-mobile-split] > [data-cherry-mobile-role="detail"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 100% !important;
+  border-right: 0 !important;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split="detail"] > [data-cherry-mobile-role="detail"] {
+  padding-top: 48px !important;
+  box-sizing: border-box !important;
+}
+
+html.cherry-mobile-ui .cherry-mobile-settings-back {
+  display: none;
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 44px;
+  z-index: 40;
+  align-items: center;
+  gap: 8px;
+  padding: 0 14px;
+  border: 0;
+  border-bottom: 1px solid var(--border, rgba(128, 128, 128, .28));
+  border-radius: 0;
+  background: var(--background, var(--card, Canvas));
+  color: var(--foreground, CanvasText);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+html.cherry-mobile-ui [data-cherry-mobile-split="detail"] > .cherry-mobile-settings-back {
+  display: flex;
+}
+
+html.cherry-mobile-ui .cherry-mobile-settings-back:hover {
+  background: var(--accent, rgba(128, 128, 128, .15));
+}
+
+/* The native notification centre is an upstream right-side drawer (z-index 50).
+   While it is opening we temporarily suppress the mobile conversation drawer
+   layers so the notification drawer is visible and interactive. */
+html.cherry-mobile-ui.cherry-mobile-notification-open [data-resource-list-pane],
+html.cherry-mobile-ui.cherry-mobile-notification-open .cherry-mobile-drawer-footer,
+html.cherry-mobile-ui.cherry-mobile-notification-open .cherry-mobile-backdrop {
+  display: none !important;
+}
+
+/* Larger touch targets for the full-width mobile settings lists. */
+html.cherry-mobile-ui [data-cherry-mobile-role="list"] [data-ui="settings.provider-list-item.button"],
+html.cherry-mobile-ui [data-cherry-mobile-role="list"] button[aria-label*=" · "]:not([aria-label*="更多"]),
+html.cherry-mobile-ui nav[data-cherry-mobile-role="list"] button {
+  min-height: 40px !important;
+  height: auto !important;
+}

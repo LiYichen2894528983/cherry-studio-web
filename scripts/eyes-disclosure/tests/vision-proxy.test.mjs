@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-const projection = new URL('../assets/main/messageProjection-BotNNCTD.js', import.meta.url);
-const stream = new URL('../assets/main/streamManager-Q-Sk1XXn.js', import.meta.url);
+const projection = new URL('../assets/main/messageProjection-34osK-GY.js', import.meta.url);
+const stream = new URL('../assets/main/streamManager-BnJEt7fS.js', import.meta.url);
 const code = readFileSync(projection, 'utf8');
 const streamCode = readFileSync(stream, 'utf8');
 
@@ -32,14 +32,15 @@ function setup({ selected = 'p::eyes', vision = true, result = 'A red triangle a
       u: id => typeof id === 'string' && id.includes('::'),
       d: id => { const [providerId, modelId] = id.split('::'); return { providerId, modelId } }
     },
-    n: { t: { getByKey: () => model }, Nr: m => m.capabilities.includes('vision') || m.inputModalities?.includes('image') },
-    i: { kt: part => part.providerMetadata?.cherry },
+    n: { t: { getByKey: () => model }, Kr: m => m.capabilities.includes('vision') || m.inputModalities?.includes('image'), Nr: m => m.capabilities.includes('vision') || m.inputModalities?.includes('image') },
+    i: { At: part => part.providerMetadata?.cherry, kt: part => part.providerMetadata?.cherry },
+    C: { a: async part => ({ ...part, url: 'data:image/png;base64,AQID', mediaType: 'image/png' }) },
     le: { a: async part => ({ ...part, url: 'data:image/png;base64,AQID', mediaType: 'image/png' }) },
     t: { t: { withContext: () => ({ warn() {}, error() {} }) } },
-    l: { B: error => error?.name === 'AbortError' },
+    l: { J: error => error?.name === 'AbortError', B: error => error?.name === 'AbortError' },
     u: { i: { IMAGE: 'image', AUDIO: 'audio', VIDEO: 'video', OTHER: 'other', DOCUMENT: 'document', TEXT: 'text' } },
     d: { h: [], d: ext => ({ png: 'image', mp3: 'audio', mp4: 'video', txt: 'text' })[ext] ?? 'other' },
-    g: { Pt: 20000 },
+    g: { Vt: 20000, Pt: 20000 },
     Xn: async (_kind, input) => input.bodies.map(() => 20000),
     Kn: () => undefined,
     Wn: (_value, index) => index,
@@ -131,7 +132,7 @@ test('read_file pages the same visual description instead of unrelated OCR text'
 });
 test('legacy descriptions respect inline caps and never promise an unavailable read_file handle', async () => {
   const s = setup({ result: 'Z'.repeat(12000) }); delete s.input[0].parts[1].providerMetadata;
-  s.context.g.Pt = 8000;
+  s.context.g.Vt = 8000;
   const out = await s.context.prepareChatMessages(s.input, { attachments: [], nativeSupport: { image: false }, isToolCapable: true });
   assert.ok(out[0].parts[1].text.length < 8200);
   assert.match(out[0].parts[1].text, /Truncated/);
@@ -193,14 +194,14 @@ test('agent pagination shares attachment text for the lifetime of its connection
   assert.equal(s.context.getAgentImageTexts('session'), undefined);
 });
 
-const driver = readFileSync(new URL('../assets/main/ClaudeSdkConnection-D3Be6aK_.js', import.meta.url), 'utf8')
+const driver = readFileSync(new URL('../assets/main/ClaudeSdkConnection-Dw4xtUXt.js', import.meta.url), 'utf8')
 test('Agent request forwards connection cancellation and snapshot to the real shared-router call site', async () => {
   const cancelled = new AbortController()
   cancelled.abort()
   const imageTexts = new Map()
   const context = vm.createContext({
     isImageFilePart: part => part.mediaType?.startsWith('image/'),
-    a: { kt: part => part.providerMetadata?.cherry, Et: () => false },
+    a: { At: part => part.providerMetadata?.cherry, kt: part => part.providerMetadata?.cherry, Et: () => false, Dt: () => false },
     d: {
       g: () => [],
       En: () => [],
@@ -233,7 +234,7 @@ test('a fresh read_file lookup falls back to Eyes within the attachment allow-li
 test('native OpenAI Responses audio and unsupported audio preserve their original routing', async () => {
   const s = setup()
   const [message] = s.input
-  s.context.le.a = async p => p
+  s.context.C.a = async p => p
   message.parts[1] = { type: 'file', filename: 'speech.aac', mediaType: 'audio/aac', url: 'data:audio/aac;base64,AA==' }
   const supported = await s.prepare(false, undefined, { nativeSupport: { audio: true } })
   assert.equal(supported[0].parts[1].type, 'file')

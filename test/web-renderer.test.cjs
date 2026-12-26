@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const test = require('node:test');
 const vm = require('node:vm');
 
-// The renderer is the pinned official 2.2.11 bundle. These fixtures keep the
+// The renderer is the pinned official 2.2.12 bundle. These fixtures keep the
 // minified expressions that the Web adapter patches, then run the patched code
 // to check that browser URLs and restored tabs agree.
 const { patchRendererAsset, bustRendererReferences } = require('../src/web-renderer.cjs');
@@ -120,6 +120,55 @@ test('entry and fixed chunk references are versioned to bypass stale browser cac
   assert.match(result, /useNativeFullscreen-CGrr8ZRm\.js\?web=0\.1\.20/);
   assert.match(result, /index-C9pZKrkv\.js\?web=0\.1\.20/);
   assert.equal(bustRendererReferences(result, '0.1.20', ['useNativeFullscreen-CGrr8ZRm.js']).includes('?web=0.1.20?web='), false);
+});
+
+test('2.2.12 restored tabs honor an explicit Web route with the computeInitialSession helper', () => {
+  const helpers = [
+    'function restoreTabs(e,t){return e.map(e=>({...e,isDormant:e.id!==t}))}',
+    'function computeInitialSession(e){let{includePinnedTabs:t,initialDefaultTab:n,pinnedTabs:r,restorableNormalTabs:i,persistedActiveTabId:a}=e,o={normalTabs:n&&!r.some(e=>e.id===n.id)?[n]:[],pinnedTabs:[],activeTabId:n?.id??``};if(!t)return o;let s=!!a&&r.some(e=>e.id===a);return{normalTabs:restoreTabs(i,s?a:i[0]?.id??``),pinnedTabs:restoreTabs(r,a),activeTabId:a}}',
+    'globalThis.restore = computeInitialSession;'
+  ].join('');
+  const source = patchRendererAsset('const tabCacheKey = `ui.tab.normal_tabs`;\n' + helpers, { main: false });
+  assert.match(source, /function computeInitialSession\(e\)\{if\(\/\^/);
+  const result = restoreSession(source, { pathname: '/app/translate', search: '?lang=en', hash: '#top' }, {
+    includePinnedTabs: true,
+    initialDefaultTab: { id: 'home', type: 'route', url: '/app/launchpad', title: '', isDormant: false },
+    pinnedTabs: [{ id: 'pinned', type: 'route', url: '/app/notes', isDormant: false }],
+    restorableNormalTabs: [{ id: 'old', type: 'route', url: '/app/chat', isDormant: false }],
+    persistedActiveTabId: 'old'
+  });
+  assert.equal(result.activeTabId, 'web-route-home');
+  assert.equal(result.normalTabs.length, 1);
+  assert.equal(result.normalTabs[0].url, '/app/translate?lang=en#top');
+  assert.equal(result.normalTabs[0].isDormant, false);
+  assert.equal(result.pinnedTabs[0].id, 'pinned');
+});
+
+test('2.2.12 main bundle accepts explicit routes and mirrors the active tab URL', () => {
+  const fixture = [
+    'const initial = (0,Z.useMemo)(()=>({url:pe(r,i)||`/app/launchpad`}));',
+    'function AppShell(){',
+    'let{tabs:s,activeTabId:c,setActiveTab:l,closeTab:u,closeTabs:d,updateTab:p,reorderTabs:m,pinTab:g,unpinTab:_,detachTab:v,openTab:y}=ve(),b=(0,Z.useMemo)(()=>s.find(e=>e.id===c),[c,s]),x=1,S=1,C=1,w=1,E=1,D=1,{navigation:O,replaceEntry:k}=useWorkspaceNavigationHistory({activeTab:E?b:void 0,tabs:s,setActiveTab:l,updateTab:p}),A=(0,Z.useRef)(void 0);',
+    'return b}',
+    'globalThis.renderShell = AppShell;'
+  ].join('\n');
+  const patched = patchRendererAsset(fixture, { main: true });
+  assert.match(patched, /url:\/\^\(\?:\\\/app\\\/\|\\\/settings/);
+  const active = { id: 'home', type: 'route', url: '/app/chat', isDormant: false };
+  let pending;
+  const replaced = [];
+  const context = {
+    location: { pathname: '/settings/profile', search: '', hash: '' },
+    history: { state: null, replaceState: (...args) => replaced.push(args) },
+    Z: { useMemo: (fn) => fn(), useEffect: (fn) => { pending = fn; }, useRef: (value) => ({ current: value }) },
+    pe: () => '/app/launchpad',
+    ve: () => ({ tabs: [active], activeTabId: active.id }),
+    useWorkspaceNavigationHistory: () => ({})
+  };
+  vm.runInNewContext(patched, context);
+  context.renderShell();
+  pending();
+  assert.equal(replaced.at(-1)[2], '/app/chat');
 });
 
 test('file-token preview uses the authenticated Web file URL for staged image uploads', () => {

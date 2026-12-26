@@ -2,7 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { canRespondApproval } = require('../src/approval-policy.cjs');
-test('v2.2.11 approval decisions validate part.state and allow idempotent same-decision retry', () => {
+test('v2.2.12 approval decisions validate part.state and allow idempotent same-decision retry', () => {
   assert.equal(canRespondApproval({ state: 'approval-requested', approval: { id: 'a' } }, true), true);
   assert.equal(canRespondApproval({ state: 'approval-requested', approval: { id: 'a' } }, false), true);
   assert.equal(canRespondApproval({ state: 'approval-responded', approval: { id: 'a', approved: true } }, true), true);

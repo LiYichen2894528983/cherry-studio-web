@@ -1,7 +1,7 @@
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
-const patch2211 = require('./patch-2211.cjs');
+const patch2211 = require('./patch-2212.cjs');
 const transfer = require('./patch-transfer.cjs');
 const { createHash } = require('node:crypto');
 
@@ -40,7 +40,7 @@ try {
   pkg.main = './out/main/web-entry.js';
   const packageBytes = Buffer.from(JSON.stringify(pkg));
   const entry = Buffer.from("'use strict';\nglobalThis[Symbol.for('cherry-web.agent-policy')] = 1;\nrequire(process.env.CHERRY_WEB_BOOTSTRAP);\nrequire('./main.js');\n");
-  if (expectedVersion !== '2.2.11') throw new Error('Unsupported Web adaptation version');
+  if (expectedVersion !== '2.2.12') throw new Error('Unsupported Web adaptation version');
   const appended = [];
   let offset = bodySize;
   function append(parent, name, bytes) {
@@ -58,16 +58,16 @@ try {
   append(header.files, 'package.json', packageBytes);
   append(main, 'web-entry.js', entry);
   append(main, 'main.js', Buffer.from(transfer.patchBackupMain(patch2211.patchMain(existing(main['main.js']).toString('utf8')))));
-  const s3Chunk = 'S3Storage-CMxBB5t4.js';
+  const s3Chunk = 'S3Storage-D9q7JJa0.js';
   append(main, s3Chunk, Buffer.from(transfer.patchS3Storage(existing(main[s3Chunk]).toString('utf8'))));
-  const remoteFetchChunk = 'remoteFetch-CMlu7bxr.js';
+  const remoteFetchChunk = 'remoteFetch-BPQghwsn.js';
   append(main, remoteFetchChunk, Buffer.from(patch2211.patchRemoteFetch(existing(main[remoteFetchChunk]).toString('utf8'))));
-  const fetchChunk = 'fetch-TvFMp6so.js';
+  const fetchChunk = 'fetch-C6obmbhB.js';
   append(main, fetchChunk, Buffer.from(patch2211.patchFetchServer(existing(main[fetchChunk]).toString('utf8'))));
   const durable = header.files.node_modules.files['@cherrystudio'].files['agent-runtime-pi-durable'].files.dist.files;
   append(durable, 'index.mjs', Buffer.from(patch2211.patchDurable(existing(durable['index.mjs']).toString('utf8'))));
 
-  // The supplied Windows patch's individual source files are byte-identical in Linux v2.2.11.
+  // The Eyes/Disclosure adapter sources are pinned to Linux v2.2.12.
   // Both original and replacement hashes must match before updating any entry.
   const patchRoot = path.join(__dirname, 'eyes-disclosure');
   const manifest = JSON.parse(fs.readFileSync(path.join(patchRoot, 'patch.json'), 'utf8'));

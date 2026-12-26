@@ -11,7 +11,7 @@ function section(source, from, to) {
   return source.slice(start, end)
 }
 
-const code = readFileSync(new URL('assets/renderer/assets/ModelSettings-DHdP47nv.js', root), 'utf8');
+const code = readFileSync(new URL('assets/renderer/assets/ModelSettings-17pbkSo2.js', root), 'utf8');
 function setup(selected = null) {
   const saved = [], errors = []
   const model = { id: 'p::eyes', name: 'Eyes', inputModalities: ['image'], capabilities: [] }

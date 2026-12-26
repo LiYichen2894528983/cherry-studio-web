@@ -1,5 +1,5 @@
 'use strict';
-// v2.2.11 moved the approval lifecycle state to the tool part's `state` field;
+// v2.2.12 moved the approval lifecycle state to the tool part's `state` field;
 // `part.approval` carries the id and decision. Accept the legacy location as a
 // fallback for restored histories, but never approve terminal/unknown states.
 function canRespondApproval(part, approved) {

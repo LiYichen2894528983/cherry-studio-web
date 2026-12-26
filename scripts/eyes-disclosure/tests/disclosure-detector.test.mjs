@@ -7,9 +7,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const codeBlockPath =
-  process.env.CODEBLOCK_ASSET ?? path.join(packageRoot, 'assets', 'renderer', 'assets', 'CodeBlock-BS9YaoDo.js')
+  process.env.CODEBLOCK_ASSET ?? path.join(packageRoot, 'assets', 'renderer', 'assets', 'CodeBlock-3WlsfPUu.js')
 const parserPath =
-  process.env.PARSER_ASSET ?? path.join(packageRoot, 'assets', 'renderer', 'assets', 'Parser-FeB4un0M.js')
+  process.env.PARSER_ASSET ?? path.join(packageRoot, 'assets', 'renderer', 'assets', 'Parser-CkSBKPfb.js')
 const decodePath =
   process.env.DECODE_ASSET ?? path.join(packageRoot, 'assets', 'renderer', 'assets', 'decode-Ci7D6FZO.js')
 

@@ -15,7 +15,7 @@ files = ['AGENTS.md', 'Dockerfile', 'compose.yaml', '.env.example', '.dockerigno
          '.gitignore', '.gitattributes', 'README.md', 'LICENSE', 'package.json',
          'package-lock.json', 'upstream.json', 'vendor/.keep']
 paths = [project / name for name in files]
-for name in ('src', 'public', 'scripts', 'test', '.github'):
+for name in ('src', 'public', 'scripts', 'test', '.github', 'docs'):
     paths.extend(path for path in (project / name).rglob('*') if path.is_file())
 output.parent.mkdir(parents=True, exist_ok=True)
 fd, temporary = tempfile.mkstemp(prefix='.cherry-studio-web-', suffix='.zip', dir=output.parent)

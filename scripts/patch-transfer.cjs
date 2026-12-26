@@ -20,9 +20,15 @@ function patchBackupMain(source) {
   source = replaceOnce(source,
     'p=await s.putFileContents(i,t,{overwrite:!0,contentLength:e,signal:u,onUploadProgress:()=>c.reset()}),u.throwIfAborted()',
     `${notify}('remote-upload',0,e);p=await s.putFileContents(i,t,{overwrite:!0,contentLength:e,signal:u,onUploadProgress:event=>{c.reset();${notify}('remote-upload',event?.loaded,event?.total??e)}}),u.throwIfAborted()`);
-  source = replaceOnce(source,
-    'await(0,Oe.pipeline)(r.createReadStream(e),JV.createWriteStream(a)),await this.restoreUnlocked(a)',
-    `let loaded=0;${notify}('remote-download',loaded,void 0);await(0,Oe.pipeline)(r.createReadStream(e),new JV.Transform({transform(chunk,encoding,done){loaded+=chunk.length;${notify}('remote-download',loaded,void 0);done(null,chunk)}}),JV.createWriteStream(a)),await this.restoreUnlocked(a)`);
+  if (source.includes('await(0,Pe.pipeline)(r.createReadStream(e),GV.createWriteStream(a)),await this.restoreUnlocked(a)')) {
+    source = replaceOnce(source,
+      'await(0,Pe.pipeline)(r.createReadStream(e),GV.createWriteStream(a)),await this.restoreUnlocked(a)',
+      `let loaded=0;${notify}('remote-download',loaded,void 0);await(0,Pe.pipeline)(r.createReadStream(e),new GV.Transform({transform(chunk,encoding,done){loaded+=chunk.length;${notify}('remote-download',loaded,void 0);done(null,chunk)}}),GV.createWriteStream(a)),await this.restoreUnlocked(a)`);
+  } else {
+    source = replaceOnce(source,
+      'await(0,Oe.pipeline)(r.createReadStream(e),JV.createWriteStream(a)),await this.restoreUnlocked(a)',
+      `let loaded=0;${notify}('remote-download',loaded,void 0);await(0,Oe.pipeline)(r.createReadStream(e),new JV.Transform({transform(chunk,encoding,done){loaded+=chunk.length;${notify}('remote-download',loaded,void 0);done(null,chunk)}}),JV.createWriteStream(a)),await this.restoreUnlocked(a)`);
+  }
   return source;
 }
 

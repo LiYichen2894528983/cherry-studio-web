@@ -119,7 +119,7 @@ function createAdapter() {
   const coreReady = () => readyChannels.every((channel) => handlers.has(channel));
   const html = () => page ??= readFileSync(path.join(renderer, mainPage), 'utf8');
   const mainAsset = () => html().match(/<script\b[^>]*type="module"[^>]*src="(?:\.\.\/)*\/?(assets\/[^"]+)"/)?.[1];
-  const rendererCacheNames = () => [path.basename(mainAsset() || ''), 'useNativeFullscreen-CGrr8ZRm.js', 'tokenView-BpPdGhKa.js'].filter(Boolean);
+  const rendererCacheNames = () => [path.basename(mainAsset() || ''), 'useNativeFullscreen-CGrr8ZRm.js', 'ResourceViewSourceProvider-CaA-bdTY.js', 'tokenView-BpPdGhKa.js', 'tokenView-BepZpRx6.js'].filter(Boolean);
   async function readInitialThemeMode() {
     if (!coreReady()) return 'system';
     let timer;

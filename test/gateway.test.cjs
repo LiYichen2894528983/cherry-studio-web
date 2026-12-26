@@ -211,7 +211,7 @@ test('version and source settings validate mirrors, substitute template, and sur
   const custom = { releaseUrl: 'https://mirror.example/releases', sourceUrl: 'https://mirror.example/{tag}/{commit}' };
   await assert.rejects(versions.save({ ...custom, releaseUrl: 'http://127.0.0.1/' }), { status: 400 });
   assert.equal((await versions.test(custom)).tag, 'v2.3.0');
-  assert.match(urls.at(-1), /mirror\.example\/v2\.2\.11\/6db105e3/);
+  assert.match(urls.at(-1), /mirror\.example\/v2\.2\.12\/947ccd13/);
   await versions.save(custom);
   const status = await createVersions(args).status();
   assert.equal(status.upstreamNewer, true);

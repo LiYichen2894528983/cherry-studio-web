@@ -7,7 +7,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 WORKDIR /opt/web
 COPY upstream.json package*.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-audit --no-fund
-COPY scripts/patch-asar.cjs scripts/patch-2211.cjs scripts/patch-transfer.cjs ./scripts/
+COPY scripts/patch-asar.cjs scripts/patch-2211.cjs scripts/patch-2212.cjs scripts/patch-transfer.cjs ./scripts/
 COPY scripts/eyes-disclosure/patch.json ./scripts/eyes-disclosure/patch.json
 COPY scripts/eyes-disclosure/assets ./scripts/eyes-disclosure/assets
 RUN --mount=type=bind,source=vendor,target=/mnt/packages,readonly set -eu; \

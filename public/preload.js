@@ -1,6 +1,11 @@
 'use strict';
 (() => {
   const versions = /* WEB_VERSIONS */ {};
+  // Phones and coarse-pointer tablets use the off-canvas sidebar. Keep this
+  // query in sync with the `.cherry-mobile-ui` rules in workspace.css.
+  const mobileUiQuery = window.matchMedia('(max-width: 640px), (hover: none) and (pointer: coarse) and (max-width: 1099px)');
+  const syncMobileUiClass = () => document.documentElement.classList.toggle('cherry-mobile-ui', mobileUiQuery.matches);
+  syncMobileUiClass();
   const handlers = new Map();
   const pendingFiles = new Map();
   const browserFiles = new WeakMap();
@@ -495,6 +500,7 @@
 .cherry-web-fallback-tab[data-active="true"]{background:var(--cw-active,rgba(0,0,0,.09));color:var(--cw-ink,#20252a);font-weight:600}
 .cherry-web-fallback-close{margin-left:auto;border:0;background:transparent;color:var(--cw-muted,#60676f);min-height:32px;padding:4px 10px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px;white-space:nowrap}
 .cherry-web-fallback-close:hover{background:var(--cw-hover,rgba(0,0,0,.06));color:var(--cw-ink,#20252a)}
+.cherry-web-fallback-back{display:none}
 .cherry-web-fallback-frame{flex:1;width:100%;height:100%;border:0;background:transparent;display:block}
 `;
     document.head.append(style);
@@ -532,7 +538,23 @@
       button.setAttribute('data-active', selected ? 'true' : 'false');
       button.setAttribute('aria-selected', selected ? 'true' : 'false');
     }
+    if (mobileUiQuery.matches && !studioWebPanel.container) studioWebPanel.panel.setAttribute('data-mobile-view', 'detail');
+    syncStudioWebPanelTitle();
     syncStudioWebMenu();
+  }
+  function syncStudioWebPanelTitle() {
+    if (!studioWebPanel) return;
+    const title = studioWebPanel.panel.querySelector('.cherry-web-fallback-title');
+    if (!title) return;
+    const tab = STUDIO_WEB_SETTINGS_TABS.find(item => item.id === studioWebPanel.active);
+    const mobileDetail = mobileUiQuery.matches && !studioWebPanel.container && studioWebPanel.panel.getAttribute('data-mobile-view') === 'detail';
+    title.textContent = mobileDetail && tab ? tab.icon + ' ' + tab.label : 'Web 设置';
+  }
+  function setStudioWebMobileView(view) {
+    if (!studioWebPanel) return;
+    const mobile = mobileUiQuery.matches && !studioWebPanel.container;
+    studioWebPanel.panel.setAttribute('data-mobile-view', mobile ? view : 'detail');
+    syncStudioWebPanelTitle();
   }
   function openStudioWebPanel(tabId = 'memory', container = null) {
     ensureStudioWebStyles();
@@ -575,7 +597,13 @@
     close.textContent = container ? '返回设置' : '关闭';
     close.setAttribute('aria-label', container ? '返回 Studio 设置' : '关闭 Web 设置');
     close.addEventListener('click', closeStudioWebPanel);
-    header.append(title, tabs, close);
+    const back = document.createElement('button');
+    back.type = 'button';
+    back.className = 'cherry-web-fallback-back';
+    back.textContent = '← 菜单';
+    back.setAttribute('aria-label', '返回 Web 设置菜单');
+    back.addEventListener('click', () => setStudioWebMobileView('menu'));
+    header.append(back, title, tabs, close);
     const frame = document.createElement('iframe');
     frame.className = 'cherry-web-fallback-frame';
     frame.setAttribute('data-cherry-web-frame', '');
@@ -584,6 +612,7 @@
     (container || document.body).append(panel);
     studioWebPanel = { panel, frame, tabs, container, active: null, opener, theme };
     setStudioWebTab(tabId);
+    setStudioWebMobileView(mobileUiQuery.matches && !container ? 'menu' : 'detail');
   }
   function installStudioSettingsIntegration() {
     for (const list of document.querySelectorAll('[data-ui~="ui.menu-list"]')) {
@@ -627,6 +656,298 @@
     syncStudioWebMenu();
   }
   document.addEventListener('DOMContentLoaded', () => {
+    let mobileBackdrop = null;
+    let mobilePaneObserver = null;
+    const getMobilePane = () => document.querySelector('[data-resource-list-pane][data-ui*="chat.page-sidebar"]');
+    const isMobileDrawerOpen = () => {
+      if (!mobileUiQuery.matches) return false;
+      const pane = getMobilePane();
+      if (!pane || pane.getAttribute('aria-hidden') !== 'false') return false;
+      // The chat pane stays mounted while Studio settings routes are active.
+      // It can retain aria-hidden=false but be inside a hidden route container;
+      // only treat it as an open drawer when it is visibly laid out in chat.
+      if (!document.querySelector('[data-ui~="chat.composer"]')) return false;
+      return pane.getClientRects().length > 0 && pane.getBoundingClientRect().width > 0 && pane.getBoundingClientRect().height > 0;
+    };
+    const getOpenNotificationDrawer = () => {
+      if (!mobileUiQuery.matches) return null;
+      for (const drawer of document.querySelectorAll('[data-ui="part:drawer-content"]')) {
+        if (!drawer.querySelector('[data-ui="ui.notification-list"]')) continue;
+        const rect = drawer.getBoundingClientRect();
+        const style = getComputedStyle(drawer);
+        if (rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden') return drawer;
+      }
+      return null;
+    };
+    const removeMobileBackdrop = () => { mobileBackdrop?.remove(); mobileBackdrop = null; };
+    const closeMobileSidebar = () => {
+      const pane = getMobilePane();
+      if (!pane || pane.getAttribute('aria-hidden') !== 'false') return;
+      const isUsable = (button) => {
+        if (!(button instanceof HTMLElement)) return false;
+        const rect = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        return rect.width > 0 && rect.height > 0 && style.display !== 'none' && style.visibility !== 'hidden' && style.pointerEvents !== 'none';
+      };
+      const close = [...document.querySelectorAll('button[aria-label="隐藏侧边栏"], button[aria-label="Hide Sidebar"], button[aria-label="关闭侧边栏"], button[aria-label="Close sidebar"]')]
+        .find(button => isUsable(button) && !button.closest('.cherry-mobile-drawer-footer'));
+      if (close) close.click();
+      else document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true }));
+    };
+    // The footer lives outside the React-managed drawer pane so React list
+    // updates cannot remove it and make the close/settings actions vanish.
+    // The native Studio account button (ui.icon-footer) is positioned into the
+    // left slot by CSS and opens the real upstream account/settings menu.
+    const mobileDrawerFooter = document.createElement('div');
+    mobileDrawerFooter.className = 'cherry-mobile-drawer-footer';
+    mobileDrawerFooter.setAttribute('aria-label', '侧栏底部操作');
+    const drawerSettings = document.createElement('button');
+    drawerSettings.type = 'button';
+    drawerSettings.className = 'cherry-mobile-drawer-action';
+    drawerSettings.textContent = 'Web 设置';
+    drawerSettings.setAttribute('aria-label', '打开 Web 设置');
+    drawerSettings.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMobileSidebar();
+      openStudioWebPanel('service', null);
+    });
+    const drawerClose = document.createElement('button');
+    drawerClose.type = 'button';
+    drawerClose.className = 'cherry-mobile-drawer-action';
+    drawerClose.textContent = '关闭侧栏';
+    drawerClose.setAttribute('aria-label', '关闭侧边栏');
+    drawerClose.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      closeMobileSidebar();
+    });
+    mobileDrawerFooter.append(drawerSettings, drawerClose);
+    document.body.append(mobileDrawerFooter);
+    const syncMobileSidebar = () => {
+      const notificationOpen = !!getOpenNotificationDrawer();
+      document.documentElement.classList.toggle('cherry-mobile-notification-open', notificationOpen);
+      const open = isMobileDrawerOpen();
+      if (open && notificationOpen) {
+        // The native notification centre is a separate upstream drawer below
+        // our off-canvas conversation drawer. Temporarily suppress our drawer
+        // layers so notifications are visible, scrollable and tappable. The
+        // upstream conversation drawer state is preserved and comes back when
+        // the notification centre closes.
+        document.documentElement.classList.remove('cherry-mobile-drawer-open');
+        removeMobileBackdrop();
+        return;
+      }
+      document.documentElement.classList.toggle('cherry-mobile-drawer-open', open);
+      if (!open) { removeMobileBackdrop(); return; }
+      if (!mobileBackdrop) {
+        mobileBackdrop = document.createElement('div');
+        mobileBackdrop.className = 'cherry-mobile-backdrop';
+        mobileBackdrop.setAttribute('aria-hidden', 'true');
+        document.body.append(mobileBackdrop);
+      }
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && !active.closest('[data-resource-list-pane]') && active.matches('input, textarea, [contenteditable="true"]')) active.blur();
+    };
+    const observeMobilePane = () => {
+      const pane = getMobilePane();
+      if (pane && mobilePaneObserver?._pane !== pane) {
+        mobilePaneObserver?.disconnect();
+        mobilePaneObserver = new MutationObserver(syncMobileSidebar);
+        mobilePaneObserver._pane = pane;
+        mobilePaneObserver.observe(pane, { attributes: true, attributeFilter: ['aria-hidden', 'style', 'class'] });
+      }
+      syncMobileSidebar();
+    };
+    // Studio settings subpages with desktop master-detail panes (model
+    // providers, local agents, prompt/tool categories, data sections). On a
+    // phone show the list full-width first, then the selected detail with a
+    // back-to-list bar. Desktop layout stays untouched.
+    let mobileSplit = { path: null, view: 'list', type: null, root: null, list: null, detail: null, back: null };
+    let mobileSplitListIntent = 0;
+    const isMountedElement = (el) => el instanceof HTMLElement && el.isConnected;
+    const detachMobileSplit = () => {
+      if (mobileSplit.back) mobileSplit.back.remove();
+      if (mobileSplit.root) mobileSplit.root.removeAttribute('data-cherry-mobile-split');
+      if (mobileSplit.list) mobileSplit.list.removeAttribute('data-cherry-mobile-role');
+      if (mobileSplit.detail) mobileSplit.detail.removeAttribute('data-cherry-mobile-role');
+      mobileSplit.root = null; mobileSplit.list = null; mobileSplit.detail = null; mobileSplit.back = null; mobileSplit.type = null;
+    };
+    const findMobileSplit = () => {
+      if (!mobileUiQuery.matches) return null;
+      const settingsView = document.querySelector('[data-ui~="settings.view"]');
+      if (!settingsView) return null;
+      const rootVisible = (root) => {
+        if (!(root instanceof HTMLElement) || !root.isConnected) return false;
+        const rect = root.getBoundingClientRect();
+        return rect.width > 0 && rect.height > 0 && getComputedStyle(root).display !== 'none';
+      };
+      const pick = (root, listSelector, detailSelector, type) => {
+        if (!rootVisible(root)) return null;
+        const list = root.querySelector(':scope > ' + listSelector);
+        const detail = root.querySelector(':scope > ' + detailSelector);
+        if (!(list instanceof HTMLElement) || !(detail instanceof HTMLElement) || !list.isConnected || !detail.isConnected) return null;
+        return { root, list, detail, type };
+      };
+      const providerRoot = [...settingsView.querySelectorAll('[data-ui="settings.provider-settings-content"]')].find(rootVisible);
+      if (providerRoot) {
+        const found = pick(providerRoot, '[data-ui="settings.provider-list"]', '[data-ui="settings.provider-settings"]', 'provider');
+        if (found) return found;
+      }
+      const agentsRoot = [...settingsView.querySelectorAll('[data-ui="code.view"]')].find(rootVisible);
+      if (agentsRoot) {
+        const found = pick(agentsRoot, '[data-ui="code.navigation"]', '[data-ui="code.content"]', 'agents');
+        if (found) return found;
+      }
+      for (const list of settingsView.querySelectorAll('nav[data-ui="settings.submenu"]')) {
+        if (!(list instanceof HTMLElement) || !list.isConnected) continue;
+        const root = list.parentElement;
+        const detail = list.nextElementSibling;
+        if (!rootVisible(root) || !(detail instanceof HTMLElement) || !detail.isConnected) continue;
+        return { root, list, detail, type: 'submenu' };
+      }
+      return null;
+    };
+    const applyMobileSplitView = (view) => {
+      const { root, list, detail } = mobileSplit;
+      if (!isMountedElement(root) || !isMountedElement(list) || !isMountedElement(detail)) return;
+      mobileSplit.view = view;
+      root.setAttribute('data-cherry-mobile-split', view);
+      list.setAttribute('data-cherry-mobile-role', 'list');
+      detail.setAttribute('data-cherry-mobile-role', 'detail');
+      if (!isMountedElement(mobileSplit.back)) {
+        const back = document.createElement('button');
+        back.type = 'button';
+        back.className = 'cherry-mobile-settings-back';
+        back.setAttribute('aria-label', '返回列表');
+        back.textContent = '← 返回列表';
+        back.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (mobileSplit.root === root) {
+            applyMobileSplitView('list');
+            observeMobileSettings();
+          }
+        });
+        // Reuse an orphaned button after a React re-render when possible.
+        if (mobileSplit.back && mobileSplit.back.parentElement) mobileSplit.back.remove();
+        root.append(back);
+        mobileSplit.back = back;
+      } else if (mobileSplit.back.parentElement !== root) {
+        root.append(mobileSplit.back);
+      }
+    };
+    const observeMobileSettings = () => {
+      if (!mobileUiQuery.matches) {
+        if (mobileSplit.root || mobileSplit.back) detachMobileSplit();
+        mobileSplit.path = null; mobileSplit.view = 'list';
+        return;
+      }
+      const pathname = location.pathname;
+      if (mobileSplit.path !== pathname) {
+        // Some submenu rows (工具提示词, 数据) are real routes. Selecting one
+        // intentionally changes the pathname, so keep the pending detail view
+        // when it follows a click on the visible list; reset only for normal
+        // settings-category navigation or when leaving settings.
+        const keepDetail = mobileSplit.view === 'detail' && mobileSplitListIntent &&
+          Date.now() - mobileSplitListIntent < 5000 && pathname.startsWith('/settings/');
+        if (mobileSplit.root) detachMobileSplit();
+        mobileSplit.path = pathname;
+        if (!keepDetail) {
+          mobileSplit.view = 'list';
+          mobileSplitListIntent = 0;
+        }
+      }
+      const settingsView = document.querySelector('[data-ui~="settings.view"]');
+      if (!settingsView) {
+        // A subpage switch may briefly unmount the settings view while React
+        // loads the next tab. Preserve the intended detail view for the same
+        // path; only reset when the route has actually left settings.
+        if (mobileSplit.root || mobileSplit.back) detachMobileSplit();
+        if (!pathname.startsWith('/settings')) mobileSplit.view = 'list';
+        return;
+      }
+      const found = findMobileSplit();
+      if (!found) {
+        if (mobileSplit.root) detachMobileSplit();
+        return;
+      }
+      if (mobileSplit.root !== found.root || mobileSplit.list !== found.list || mobileSplit.detail !== found.detail || mobileSplit.type !== found.type) {
+        if (mobileSplit.root) detachMobileSplit();
+        mobileSplit.root = found.root; mobileSplit.list = found.list; mobileSplit.detail = found.detail; mobileSplit.type = found.type; mobileSplit.back = null;
+      }
+      applyMobileSplitView(mobileSplit.view);
+    };
+    document.addEventListener('click', (event) => {
+      if (!mobileUiQuery.matches || !mobileSplit.root || !mobileSplit.list || !isMountedElement(mobileSplit.list)) return;
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      if (!mobileSplit.list.contains(target)) {
+        // Any click outside the list (settings navigation, Studio menu, etc.)
+        // cancels a pending list-to-detail intent.
+        if (!target.closest('.cherry-mobile-settings-back')) mobileSplitListIntent = 0;
+        return;
+      }
+      const list = mobileSplit.list;
+      let openDetail = false;
+      if (mobileSplit.type === 'provider') {
+        openDetail = !!target.closest('[data-ui="settings.provider-list-item.button"]');
+      } else if (mobileSplit.type === 'agents') {
+        const button = target.closest('button');
+        if (button && list.contains(button) && button.closest('[data-ui="part:scroll-area"]') && !button.disabled) {
+          const aria = button.getAttribute('aria-label') || '';
+          openDetail = !aria.includes('更多') && !aria.includes('拖动以重新排序') && aria !== '重新检测';
+        }
+      } else {
+        const action = target.closest('button, a, [role="menuitem"], [role="tab"]');
+        openDetail = !!action && list.contains(action) && !action.disabled;
+      }
+      if (!openDetail) return;
+      // Selecting a row can remount the split root or navigate to a sub-route
+      // while the upstream detail loads. Remember the intended view and
+      // re-apply as soon as the new root appears instead of falling back to
+      // the list view.
+      mobileSplitListIntent = Date.now();
+      mobileSplit.view = 'detail';
+      let splitTries = 0;
+      const openSplitDetail = () => {
+        observeMobileSettings();
+        if (mobileSplit.root && mobileSplit.root.isConnected && mobileSplit.root.getAttribute('data-cherry-mobile-split') === 'detail') return;
+        splitTries++;
+        if (splitTries < 20) setTimeout(openSplitDetail, 80);
+      };
+      setTimeout(openSplitDetail, 30);
+    }, true);
+    // Tapping the native Studio 通知 item opens the upstream notification
+    // drawer; sync immediately instead of waiting for the one-second fallback.
+    document.addEventListener('click', (event) => {
+      const item = event.target instanceof Element && event.target.closest('[data-ui="part:dropdown-menu-content"] [role="menuitem"]');
+      if (!item || !/通知/.test(item.textContent || '')) return;
+      let attempts = 0;
+      const syncForNotification = () => {
+        observeMobilePane();
+        attempts++;
+        if (attempts < 14 && isMobileDrawerOpen()) setTimeout(syncForNotification, 70);
+      };
+      setTimeout(syncForNotification, 40);
+    }, true);
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape' && isMobileDrawerOpen() && !getOpenNotificationDrawer()) { event.preventDefault(); event.stopPropagation(); closeMobileSidebar(); }
+    }, true);
+    // Some upstream click handlers stop propagation at document level; listen
+    // on window capture so tapping the backdrop always closes the drawer.
+    window.addEventListener('click', (event) => {
+      if (!mobileBackdrop || event.target !== mobileBackdrop) return;
+      event.preventDefault();
+      event.stopPropagation();
+      closeMobileSidebar();
+    }, true);
+    const onMobileUiChange = () => { syncMobileUiClass(); observeMobilePane(); observeMobileSettings(); };
+    if (mobileUiQuery.addEventListener) mobileUiQuery.addEventListener('change', onMobileUiChange);
+    else mobileUiQuery.addListener?.(onMobileUiChange);
+    const observeMobileUi = () => { observeMobilePane(); observeMobileSettings(); };
+    observeMobileUi();
+    setInterval(observeMobileUi, 1000);
     ensureStudioWebStyles();
     const menu = document.createElement('a');
     menu.href = '/settings/general';
@@ -706,9 +1027,15 @@
       }
     }).catch(() => {});
     if (window.visualViewport) {
-      const updateHeight = () => document.documentElement.style.setProperty('--cherry-viewport', window.visualViewport.height + 'px');
+      const updateHeight = () => {
+        const viewport = window.visualViewport;
+        document.documentElement.style.setProperty('--cherry-viewport', Math.round(viewport.height) + 'px');
+        document.documentElement.style.setProperty('--cherry-viewport-top', Math.max(0, Math.round(viewport.offsetTop)) + 'px');
+      };
       updateHeight();
       window.visualViewport.addEventListener('resize', updateHeight);
+      window.visualViewport.addEventListener('scroll', updateHeight);
+      window.addEventListener('orientationchange', updateHeight);
     }
     const ensureRouteNotice = (className, active, text) => {
       const existing = document.querySelector('.' + className);
