@@ -36,6 +36,13 @@ test('mobile composer wraps pinned tools and moves the model row below them', ()
   assert.match(css, /html\.cherry-mobile-ui \[data-composer-actions\] > div:last-child\s*\{[^}]*justify-content:\s*flex-end !important;/s);
 });
 
+test('mobile composer constrains long attachment tokens and keeps the quick panel beside pinned tools on narrow phones', () => {
+  assert.match(css, /html\.cherry-mobile-ui \[data-ui~="chat\.composer"\] \[contenteditable="true"\]\s*\{[^}]*width:\s*100% !important;[^}]*max-width:\s*100% !important;[^}]*min-width:\s*0 !important;/s);
+  const narrow = css.slice(css.indexOf('@media (max-width: 380px)'));
+  assert.match(narrow, /html\.cherry-mobile-ui \[data-ui~="chat\.composer"\] \[data-ui~="chat\.composer-toolbar-controls"\]\s*\{[^}]*column-gap:\s*2px !important;/s);
+  assert.match(narrow, /\[data-ui~="chat\.composer-toolbar-controls"\] > div\s*\{[^}]*column-gap:\s*0 !important;/s);
+});
+
 test('mobile drawer uses an opaque sidebar surface and a footer outside the React-managed pane', () => {
   assert.match(css, /html\.cherry-mobile-ui \[data-resource-list-pane\]\[aria-hidden="false"\]\s*\{[^}]*display:\s*flex !important;[^}]*background:\s*var\(--sidebar, var\(--card, Canvas\)\) !important;/s);
   assert.match(css, /html\.cherry-mobile-ui\.cherry-mobile-drawer-open \.cherry-mobile-drawer-footer\s*\{[^}]*display:\s*flex;/s);

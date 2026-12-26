@@ -265,6 +265,16 @@ html.cherry-mobile-ui [data-ui~="chat.composer"] {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Long attachment names are inline composer tokens. Let the rich-text input
+   shrink inside its rounded composer; otherwise its min-content width grows
+   past the container and wrapped message text starts left of the visible box. */
+html.cherry-mobile-ui [data-ui~="chat.composer"] [contenteditable="true"] {
+  box-sizing: border-box;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+
 html.cherry-mobile-ui [data-ui~="chat.narrow-layout"] {
   max-width: none !important;
   width: 100% !important;
@@ -422,6 +432,32 @@ html.cherry-mobile-ui [data-ui~="chat.composer-toolbar-controls"] > div {
 
 html.cherry-mobile-ui [data-ui~="chat.composer-toolbar-controls"] [data-ui="chat.composer-active-tool-controls"] {
   overflow-x: visible !important;
+}
+
+/* On 360px-class phones eight pinned tools plus the quick-panel "+" only miss
+   one row by a few pixels. Tighten spacing only on those narrow viewports so
+   the "+" does not wrap alone into an otherwise empty row. */
+@media (max-width: 380px) {
+  html.cherry-mobile-ui [data-ui~="chat.composer"] [data-composer-actions] {
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+  }
+
+  html.cherry-mobile-ui [data-ui~="chat.composer"] [data-composer-actions] > [data-composer-fit-group] {
+    padding: 2px 2px 0 !important;
+  }
+
+  html.cherry-mobile-ui [data-ui~="chat.composer"] [data-ui~="chat.composer-toolbar-controls"] {
+    padding: 2px !important;
+    margin: -2px !important;
+    column-gap: 2px !important;
+    row-gap: 2px !important;
+  }
+
+  html.cherry-mobile-ui [data-ui~="chat.composer"] [data-ui~="chat.composer-toolbar-controls"] > div {
+    column-gap: 0 !important;
+    row-gap: 2px !important;
+  }
 }
 
 /* Mobile Web settings: menu and detail are two separate full-width views.
