@@ -26,6 +26,43 @@ const TOKEN_PREVIEW_PATH_ANCHOR = 'else return R(a.data,r||null)}';
 const TOKEN_PREVIEW_FILE_URL_PATCH = 'return (typeof window.__cherryWebFilePreviewUrl==="function"&&window.__cherryWebFilePreviewUrl(t.data))||R(t.data,r||null)}';
 const TOKEN_PREVIEW_PATH_PATCH = 'else return (typeof window.__cherryWebFilePreviewUrl==="function"&&window.__cherryWebFilePreviewUrl(a.data))||R(a.data,r||null)}';
 
+const TOPIC_REORDER_MARKER = 'dragCapabilities:{groups:Ur&&(U||Xn.length>0),items:Ur&&(ue.by===`orderKey`||Er||Xn.length>0)';
+function patchTopicReorder(source) {
+  if (!source.includes(TOPIC_REORDER_MARKER)) return source;
+  if (source.includes('__cherryWebSetTopicSort')) return source;
+  let patched = source;
+  const replace = (from, to, label) => {
+    const first = patched.indexOf(from);
+    if (first < 0 || patched.indexOf(from, first + from.length) >= 0) throw new Error('Web renderer changed: topic reorder marker is missing or ambiguous (' + label + ')');
+    patched = patched.slice(0, first) + to + patched.slice(first + from.length);
+  };
+  replace(
+    '[ue]=c(`chat.topics.sort`),[z]=c(`chat.default_model_id`)',
+    '[ue,__cherryWebSetTopicSort]=c(`chat.topics.sort`),[z]=c(`chat.default_model_id`)',
+    'sort preference setter');
+  replace(
+    'dragCapabilities:{groups:Ur&&(U||Xn.length>0),items:Ur&&(ue.by===`orderKey`||Er||Xn.length>0),itemSameGroup:Ur&&(ue.by===`orderKey`||Er||Xn.length>0)',
+    'dragCapabilities:{groups:Ur&&(U||Xn.length>0),items:Ur&&(ue.by===`orderKey`||U||Er||Xn.length>0),itemSameGroup:Ur&&(ue.by===`orderKey`||U||Er||Xn.length>0)',
+    'drag capabilities');
+  replace(
+    'pi=(0,Q.useCallback)(({group:e,item:t})=>!!(t.pinned||cn(e.id)||ue.by===`orderKey`||Xn.length>0),[Xn.length,ue.by])',
+    'pi=(0,Q.useCallback)(({group:e,item:t})=>!!(t.pinned||cn(e.id)||U||ue.by===`orderKey`||Xn.length>0),[U,Xn.length,ue.by])',
+    'canDragItem');
+  replace(
+    ':ue.by===`orderKey`?U?U&&r!==`topic:assistant:unknown`&&resolveAssistantIdForTopicGroup(r,Z)!==void 0:n===r:!1},[Z,U,xr,X,ue.by])',
+    ':ue.by===`orderKey`?U?U&&r!==`topic:assistant:unknown`&&resolveAssistantIdForTopicGroup(r,Z)!==void 0:n===r:(U&&n===r&&r!==`topic:assistant:unknown`)},[Z,U,xr,X,ue.by])',
+    'canDropItem');
+  replace(
+    'let i=an(e.sourceGroupId),a=an(e.targetGroupId);if(!i&&!a&&ue.by!==`orderKey`||a&&!X.has(a)',
+    'let i=an(e.sourceGroupId),a=an(e.targetGroupId);if(!i&&!a&&ue.by!==`orderKey`&&!(U&&e.sourceGroupId===e.targetGroupId&&e.targetGroupId!==`topic:assistant:unknown`)||a&&!X.has(a)',
+    'onReorder guard');
+  replace(
+    'Ln({payload:c,targetAssistantId:s,...o===void 0?{}:{targetGroupId:o}});try{await ne(e.activeId,{assistantId:f?s:void 0,...p?{groupId:o}:{},anchor:l})}catch(t){Ln(null),Bs.error(`Failed to reorder topic`,{err:t,topicId:e.activeId})}',
+    'Ln({payload:c,targetAssistantId:s,...o===void 0?{}:{targetGroupId:o}});try{if(U&&!a&&ue.by!==`orderKey`)await __cherryWebSetTopicSort({by:`orderKey`});await ne(e.activeId,{assistantId:f?s:void 0,...p?{groupId:o}:{},anchor:l})}catch(t){Ln(null),Bs.error(`Failed to reorder topic`,{err:t,topicId:e.activeId})}',
+    'manual-order switch on drop');
+  return patched;
+}
+
 function patchRendererAsset(source, { main = false } = {}) {
   if (typeof source !== 'string') throw new TypeError('source must be a string');
   let patched = source;
@@ -47,6 +84,7 @@ function patchRendererAsset(source, { main = false } = {}) {
     patched = patched.replace(TOKEN_PREVIEW_FILE_URL_ANCHOR, TOKEN_PREVIEW_FILE_URL_PATCH);
     patched = patched.replace(TOKEN_PREVIEW_PATH_ANCHOR, TOKEN_PREVIEW_PATH_PATCH);
   }
+  patched = patchTopicReorder(patched);
   return patched;
 }
 

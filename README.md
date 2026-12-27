@@ -2,7 +2,7 @@
 
 > 在 Linux 服务器上自托管 Cherry Studio 的浏览器适配层：服务端运行官方 Electron Main，浏览器加载官方 React Renderer，数据继续保存在你自己的服务器上。
 
-[![Web](https://img.shields.io/badge/Web-v0.1.49-4e9d6d)](#)
+[![Web](https://img.shields.io/badge/Web-v0.1.50-4e9d6d)](#)
 [![Upstream](https://img.shields.io/badge/Upstream-v2.2.12-6c757d)](https://github.com/CherryHQ/cherry-studio/releases/tag/v2.2.12)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933)](#)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
@@ -231,20 +231,25 @@ npm run source:download
 python3 scripts/export-project.py
 ```
 
-`npm test` 覆盖附件预览、Web Renderer 适配、移动端侧栏/视口、输入工具栏换行与长附件约束、抽屉外置底栏与原生 Studio 账户菜单、Studio 设置子页主从导航与通知层规则、自定义 Web 设置二级导航规则、网关登录/会话、文件处理鉴权、MCP 策略、长期记忆、自动归档、S3 保留策略等。Eyes/Disclosure 独立测试套件位于 `scripts/eyes-disclosure/tests/`。
+`npm test` 覆盖附件预览、Web Renderer 适配、移动端侧栏/视口、输入工具栏换行与长附件约束、抽屉外置底栏与原生 Studio 账户菜单、Studio 设置子页主从导航与通知层规则、自定义 Web 设置二级导航规则、网关登录/会话、文件处理鉴权、MCP 策略、长期记忆、每轮对话标题、拖动排序、模型设置、自动归档、S3 保留策略等。Eyes/Disclosure 独立测试套件位于 `scripts/eyes-disclosure/tests/`。
 
 ## 验证状态
 
-- Web 版本：`v0.1.48`（修复直接粘贴图片的预览；保留手机端 Studio 设置子页与通知中心修复）。
+- Web 版本：`v0.1.50`（每轮对话自动重新生成标题；修复未固定对话长按拖动排序；修复默认模型设置重复与模型选择无法保存；保留手机端适配与图片预览修复）。
 - 上游基线：Cherry Studio `v2.2.12`，提交 `947ccd131c09475d56b60d5c42ef23fd3d114d59`。
-- 自动测试：`npm test` 133/133；Eyes/Disclosure 独立测试 34/34。
-- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.49 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json` 与 `public/`。
+- 自动测试：`npm test` 148/148；Eyes/Disclosure 独立测试 34/34。
+- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.50 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json`、`public/`、`src/` 与必要的 ASAR 条目。
 - Web 图片预览（v0.1.48）：真实生产 UI 验证两种入口——通过“上传附件”选择 PNG、以及直接粘贴 PNG 截图——悬停预览卡片与点击预览弹窗均加载成功，`/api/files/...inline=1&stage=1` 返回 `200 image/png`（测试图 2552×1308）。此前粘贴截图仍保留 `file:///__cherry_browser_file__/...` 临时路径，浏览器禁止加载导致“图片预览失败”；现将浏览器临时路径映射到已完成上传的 `web-uploads` 文件，预览不再请求 `file://`。
 - 移动端输入区（v0.1.49）：真实生产 UI 用长附件名 `17982814834364052959301523153700.jpg` 加文本消息，在 360×740、393×852、320×568 深色视口验证：富文本输入区宽度不超过 composer（360px 下编辑区 292px / 输入框 294px，修复前被撑到 341.59px）；超长附件名在 token 内省略显示（`text-overflow: ellipsis`），换行文本首字完整可见（360px 下文本起点 x=44，composer 起点 x=28）。360px 下 8 个固定工具与输入快捷面板 `+` 同处首行（y=650），输入区高度由 166px 降至 132px；320px 下工具栏按预期换行且所有按钮可命中；body 均无横向溢出。桌面 1440×900 保持原布局（composer 1282×96、工具栏单行、附件与文字同行），无移动规则泄漏。
 - 部署：2026-12-26 已切换到 `cherry-studio-web:2.2.12-web0.1.49`（在 v0.1.48 镜像上增量更新 `package*.json` 与 `public/`）。生产实例 `/healthz` 返回 200 且容器 healthy，登录后 `/api/version` 返回 `web: v0.1.49`，在线 `workspace.css` 包含长附件约束与窄屏工具栏规则并与源码哈希一致（`32419e39…`）。旧镜像 `cherry-studio-web:2.2.12-web0.1.48`、`cherry-studio-web:2.2.12-web0.1.47`、`cherry-studio-web:2.2.12-web0.1.46`、`cherry-studio-web:2.2.12-web0.1.45`、`cherry-studio-web:2.2.12-web0.1.44` 与 `2.2.12-web0.1.43` 保留用于回滚。0.1.43 曾完成登录、版本接口、附件上传/下载、真实 UI 中文隐私提示冒烟；0.1.44/0.1.45 完成健康、登录、版本接口与移动端静态资源在线校验；0.1.46 完成原生 Studio 账户/设置入口与抽屉底栏修复；0.1.47 完成手机端设置子页与通知中心修复；0.1.48 完成真实 UI 两种图片入口预览回归；本轮 0.1.49 完成真实手机视口输入区显示回归与测试会话/上传清理。
 - 移动端（v0.1.45）：使用包含 8 个固定工具的实际配置，在 320/360/390/393px 视口验证 9 个按钮（8 个固定工具 + 输入快捷面板）全部可见可点、无横向溢出；深色抽屉背景不透明，底部“Web 设置 / 关闭侧栏”按钮高 44px 且可点；Web 设置面板默认显示菜单，选择后全宽显示详情并可返回菜单；桌面 1440×900 保持原侧栏、单行工具栏与标签式设置。此前 390px 验证覆盖默认隐藏 48px 侧栏、聊天区全宽、遮罩/Esc 关闭。
 - 移动端 Studio 原生入口（v0.1.46）：在手机抽屉底部验证原生 Studio 账户按钮（44×44）可点，打开原生菜单“个人信息 / 订阅 / 通知 / 外观 / 导航 / 帮助 / 设置”7 项，每项高 44px 且可命中；点击“设置”进入 `/settings/profile`，返回按钮、设置、搜索设置均可点，返回后回到聊天。抽屉底部“Web 设置 / 关闭侧栏”为 body 级固定栏，经历 3 次开关循环、2400px 长列表内容、横竖屏切换及 320/360/390/393px 视口后仍可见可点；桌面 1440×900 原侧栏（48×900）与原生账户按钮保持正常，移动底栏隐藏。
 - 移动端 Studio 设置与通知（v0.1.47）：在 393×705 深色视口验证模型服务、智能体、工具提示词、数据四类子页：列表全宽 379px、详情初始隐藏；点击条目后详情全宽 379px 且出现 44px 高“返回列表”，返回后列表恢复全宽、详情隐藏；列表行高 40px，body 横向无溢出。320/360px 下模型服务列表/详情均为 306/346px 可用全宽。点击 Studio 原生菜单“通知”后，通知中心（原生 drawer，339×657，位于 x48/y42）中心命中在通知内容内、“全部标为已读”可点，会话抽屉/底栏/遮罩临时隐藏；Esc 关闭通知后恢复会话抽屉。桌面 1440×900 模型服务保持三栏并排（设置导航 + 250px 提供商列表 + 926px 详情），未注入移动 split/back，保持原样。
+- 每轮标题与排序/模型设置（v0.1.50）：
+  - 对话标题：根因是上游 `afterPersist` 仅在首轮首个模型完成时调用总结，且 `canAutoRenameTopicName` 只接受空标题或首条消息派生标题。Web 新增 `src/topic-naming.cjs`，在每次助手回复持久化后读取该轮分支全部消息（24,000 字符总预算、单条 4,000 字符），调用快速模型偏好 `feature.quick_assistant.model_id`（本机为 `deepseek::deepseek-flash`）；按 topic 串行、30 秒超时，出错/超时/空输出/手动重命名/关闭开关时保留原标题。开关复用现有「对话命名 → 对话自动重命名」（`topic.naming.enabled`，位置：设置 → 默认模型 → 快速模型右侧设置按钮 → 对话命名），关闭时首次消息占位命名和每轮总结都不再更新。真实生产验证：临时主题第 1 轮标题「苹果的营养成分」，第 2 轮更新为「苹果和橙子的营养成分」（2 条 `[topic-naming] 已更新标题` 日志），关闭开关后第 3 轮保持原标题且无更新日志；之后恢复开关为开并删除临时主题。
+  - 长按拖动：根因是上游虽内置 pointer/touch 长按 250ms 拖拽，但未固定对话在默认「最近活动时间」排序的助手分组下被 `canDragItem/canDropItem` 禁用。移动端运行时补丁对助手分组放行未固定对话拖拽，落下时自动切到手动排序并调用既有 `PATCH /topics/:id/order` 写入 `orderKey`。真实生产 393×852 触摸模拟：原始排序偏好 `{by:"lastActivityAt",direction:"desc"}` 下展开助手分组，未固定对话出现 `aria-roledescription="draggable"`；长按 450ms 拖动测试对话由 `[乙,甲]` 变为 `[甲,乙]`，排序偏好自动变为 `{by:"orderKey"}`，刷新后顺序保持；2 个临时主题已永久删除，排序偏好已恢复。
+  - 模型设置：默认模型页从 7 行重复收敛为 5 行（默认助手 / 快速 / 翻译 / 视觉 / 绘画）；根因是打包的 ModelSettings 资产重复包含「快速模型 + 翻译模型」两段，且 Web 偏好白名单缺少 `feature.quick_assistant.model_id` 与 `feature.paintings.default_model_id`。真实生产设置页逐项修改并恢复：快速模型 DeepSeek V4 Pro、默认助手模型 DeepSeek V4 Pro、翻译模型 GPT 6 Luna、绘画模型 gpt-image-2 均可保存；最终全部恢复原值。开关「对话自动重命名」在快速模型设置抽屉中可见且为开启状态。
+- 部署：2026-12-27 已切换到 `cherry-studio-web:2.2.12-web0.1.50`（基于 v0.1.49 增量更新 `package*.json`、`public/`、`src/` 与 ASAR 的 streamManager/ModelSettings 条目）。生产实例 `/healthz` 返回 200 且容器 healthy，`/api/version` 返回 `web: v0.1.50` / 上游 `v2.2.12`；v0.1.49 及更早镜像保留用于回滚。本轮测试创建的排序/标题临时主题已全部删除（活跃对话恢复为 157 个），模型取值、标题开关与排序偏好均恢复为测试前状态。
 - 兼容性基线：桌面端与 Web 互导、MCP、Agent 等历史验证以 v2.2.9–v2.2.12 的适配记录为准；ARM64 已验证包校验与 ASAR 打包，运行需在对应架构目标环境验收。
 
 ## 已知限制

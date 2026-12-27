@@ -15,6 +15,7 @@ const { resolveBundledCatalog } = require('./bundled-resources.cjs');
 const { SAFE_BUILTIN_TOOL_KEYS, isSafeExternalTool } = require('./safe-builtin-tools.cjs');
 const { canRespondApproval } = require('./approval-policy.cjs');
 const { createMemoryService } = require('./memory/service.cjs');
+const { createTopicNamingService } = require('./topic-naming.cjs');
 const { patchRendererAsset, bustRendererReferences } = require('./web-renderer.cjs');
 const webPackageVersion = require('../package.json').version;
 const { maskProviderAuth, resolveProviderAuth } = require('./provider-auth.cjs');
@@ -37,7 +38,7 @@ const mime = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript
   '.gif': 'image/gif', '.avif': 'image/avif', '.ico': 'image/x-icon', '.ttf': 'font/ttf', '.woff': 'font/woff', '.woff2': 'font/woff2', '.wasm': 'application/wasm',
   '.webmanifest': 'application/manifest+json' };
 const safeEvents = new Set(['data-api:data-changed', 'preference:changed', 'cache:sync', 'cache:sync-batch']);
-const safeIpcEvents = /^(ai\.(?:stream\.(?:chunk|done|error)|projection\.changed|text\.delta|followups\.changed|agent\.session\.auto_renamed)|mcp\.(?:catalog\.changed|resource\.changed)|plugin\.access_changed|cherry_cloud\.status_changed|web_search\.fallback|system\.native_theme\.changed)$/;
+const safeIpcEvents = /^(ai\.(?:stream\.(?:chunk|done|error)|projection\.changed|text\.delta|followups\.changed|agent\.session\.auto_renamed|topic\.auto_renamed)|mcp\.(?:catalog\.changed|resource\.changed)|plugin\.access_changed|cherry_cloud\.status_changed|web_search\.fallback|system\.native_theme\.changed)$/;
 const files = createFiles(() => app.getPath('userData'));
 const tabCache = (key) => typeof key === 'string' && key.startsWith('ui.tab.');
 const readyChannels = ['data-api:request', 'ipc-api:request', 'preference:get-all', 'backup:backup', 'backup:restore'];
@@ -62,21 +63,34 @@ function createAdapter() {
   globalThis[Symbol.for('cherry-web.fetch-fallback')] = fetchFallback.fetchWithCurl;
   const configuredMemoryDir = process.env.CHERRY_CHAT_MEMORY_DIR;
   const memoryDir = configuredMemoryDir ? (path.isAbsolute(configuredMemoryDir) ? configuredMemoryDir : path.join(app.getPath('userData'), configuredMemoryDir)) : path.join(app.getPath('userData'), 'ChatMemory');
+  async function generateWebQuickText(input) {
+    const result = await call(invokeEvent(), 'ipc-api:request', 'ai.text.generate', input);
+    if (result?.ok === false) throw new Error(result?.error?.message || '快速模型请求失败');
+    const text = result?.data?.text ?? result?.text ?? (typeof result?.data === 'string' ? result.data : '');
+    if (typeof text !== 'string' || !text.trim()) throw new Error('快速模型返回为空');
+    return text;
+  }
   const memory = createMemoryService({
     dir: memoryDir,
     readPreference: (key) => call(invokeEvent(), 'preference:get', key),
-    generateText: async (input) => {
-      const result = await call(invokeEvent(), 'ipc-api:request', 'ai.text.generate', input);
-      if (result?.ok === false) throw new Error(result?.error?.message || '快速模型请求失败');
-      const text = result?.data?.text ?? result?.text ?? (typeof result?.data === 'string' ? result.data : '');
-      if (typeof text !== 'string' || !text.trim()) throw new Error('快速模型返回为空');
-      return text;
-    },
+    generateText: generateWebQuickText,
     logger: (...args) => console.warn('[chat-memory]', ...args)
   });
   globalThis[Symbol.for('cherry-web.memory')] = memory;
   const temporaryTopics = new Map();
   let sendEvent = () => {};
+  // Web-only per-turn title service. It replaces the official summary hook so
+  // normal Chat topics can be renamed from the whole branch on every reply.
+  const topicNaming = createTopicNamingService({
+    readPreference: (key) => call(invokeEvent(), 'preference:get', key),
+    generateText: generateWebQuickText,
+    request: (method, pathname, extra = {}) => data(invokeEvent(), { id: randomUUID(), method, path: pathname, ...extra }),
+    notifyTopicRenamed: (topicId) => {
+      try { sendEvent('ipc-api:event', pack(['ai.topic.auto_renamed', { topicId }])); } catch {}
+    },
+    logger: (...args) => console.warn('[topic-naming]', ...args)
+  });
+  globalThis[Symbol.for('cherry-web.topic-naming')] = topicNaming;
   let webPreload;
   let page;
   let webMain;
@@ -831,7 +845,7 @@ function createAdapter() {
         webMain ??= Buffer.from(patchRendererAsset(bytes.toString('utf8'), { main: true }));
         bytes = webMain;
       } else if (type === 'text/javascript' && ((bytes.includes('ui.tab.normal_tabs') && bytes.includes('restorableNormalTabs')) ||
-        bytes.includes('else return R(a.data,r||null)}'))) {
+        bytes.includes('else return R(a.data,r||null)}') || bytes.includes('dragCapabilities:{groups:Ur&&(U||Xn.length>0)'))) {
         if (!webAssets.has(decoded)) webAssets.set(decoded, Buffer.from(patchRendererAsset(bytes.toString('utf8'))));
         bytes = webAssets.get(decoded);
       }

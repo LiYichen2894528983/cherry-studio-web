@@ -105,10 +105,16 @@ function patchMemory(source) {
   source = replaceOnce(source,
     '),pe=buildAgentOptions(ue,Z,ie,ae,e.getRepairUsagePlugins);',
     '),pe=buildAgentOptions(ue,Z,ie,ae,e.getRepairUsagePlugins);fe=globalThis[Symbol.for("cherry-web.memory")]?.applySystem?.(fe,n)??fe;');
+  // Respect the topic-naming setting for the provisional first-message title too.
+  source = replaceOnce(source,
+    'maybeRenameFromFirstUserMessage(e,n){try{let r=this.getTopic(e);if(!r||r.isNameManuallyEdited||!canAutoRenameTopicName(r.name))return;',
+    'maybeRenameFromFirstUserMessage(e,n){try{if(!require_Application.n.get(`PreferenceService`).get(`topic.naming.enabled`))return;let r=this.getTopic(e);if(!r||r.isNameManuallyEdited||!canAutoRenameTopicName(r.name))return;');
   // afterPersist fires only after a successful persisted assistant reply.
+  // Replace the official first-turn summary hook with the Web per-turn title
+  // service (whole branch + quick model + timeout/empty/manual-edit guards).
   source = replaceOnce(source,
     'afterPersist:g?async e=>{await topicNamingService.maybeRenameFromConversationSummary(n.topicId,s,r.id,e)}:void 0',
-    'afterPersist:async e=>{if(g)await topicNamingService.maybeRenameFromConversationSummary(n.topicId,s,r.id,e);try{globalThis[Symbol.for("cherry-web.memory")]?.onTurnPersisted?.({topicId:n.topicId,assistantId:s,userMessageId:r.id,assistantMessageId:e.id,modelId:a.id,message:e,userMessage:r})}catch{}}');
+    'afterPersist:async e=>{try{globalThis[Symbol.for("cherry-web.topic-naming")]?.onTurnPersisted?.({topicId:n.topicId,assistantId:s,userMessageId:r.id,assistantMessageId:e.id,modelId:a.id,message:e,userMessage:r})}catch{}try{globalThis[Symbol.for("cherry-web.memory")]?.onTurnPersisted?.({topicId:n.topicId,assistantId:s,userMessageId:r.id,assistantMessageId:e.id,modelId:a.id,message:e,userMessage:r})}catch{}}');
   return source;
 }
 
