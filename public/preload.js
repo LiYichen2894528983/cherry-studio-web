@@ -421,7 +421,21 @@
     return ipcRenderer;
   }
   const ipcRenderer = {
-    invoke, send() {}, sendTo() {}, sendToHost() {}, postMessage() {},
+    invoke,
+    send(ch, ...args) {
+      // Electron forwards renderer->main CacheService writes via send. The Web
+      // has no direct IPC; forward only a real unread read-marker timestamp so
+      // it is persisted by the adapter and survives a page reload. The initial
+      // null default written by useSharedCache on mount is not a seen marker.
+      if (ch !== 'cache:sync' || args.length !== 1) return;
+      const entry = args[0];
+      if (entry?.type === 'shared' && typeof entry.key === 'string' &&
+          entry.key.startsWith('topic.stream.last_seen_completion.') &&
+          typeof entry.value === 'number' && Number.isFinite(entry.value)) {
+        void rpc('cache:sync', args).catch(() => {});
+      }
+    },
+    sendTo() {}, sendToHost() {}, postMessage() {},
     sendSync() { return undefined; },
     on(ch, callback) { return register(ch, callback, false); },
     once(ch, callback) { return register(ch, callback, true); },

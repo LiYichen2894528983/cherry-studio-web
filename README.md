@@ -2,7 +2,7 @@
 
 > 在 Linux 服务器上自托管 Cherry Studio 的浏览器适配层：服务端运行官方 Electron Main，浏览器加载官方 React Renderer，数据继续保存在你自己的服务器上。
 
-[![Web](https://img.shields.io/badge/Web-v0.1.50-4e9d6d)](#)
+[![Web](https://img.shields.io/badge/Web-v0.1.51-4e9d6d)](#)
 [![Upstream](https://img.shields.io/badge/Upstream-v2.2.12-6c757d)](https://github.com/CherryHQ/cherry-studio/releases/tag/v2.2.12)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933)](#)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
@@ -231,14 +231,14 @@ npm run source:download
 python3 scripts/export-project.py
 ```
 
-`npm test` 覆盖附件预览、Web Renderer 适配、移动端侧栏/视口、输入工具栏换行与长附件约束、抽屉外置底栏与原生 Studio 账户菜单、Studio 设置子页主从导航与通知层规则、自定义 Web 设置二级导航规则、网关登录/会话、文件处理鉴权、MCP 策略、长期记忆、每轮对话标题、拖动排序、模型设置、自动归档、S3 保留策略等。Eyes/Disclosure 独立测试套件位于 `scripts/eyes-disclosure/tests/`。
+`npm test` 覆盖附件预览、Web Renderer 适配、移动端侧栏/视口、输入工具栏换行与长附件约束、抽屉外置底栏与原生 Studio 账户菜单、Studio 设置子页主从导航与通知层规则、自定义 Web 设置二级导航规则、网关登录/会话、文件处理鉴权、MCP 策略、长期记忆、每轮对话标题、拖动排序、模型设置、未读状态缓存、事件重放、自动归档、S3 保留策略等。Eyes/Disclosure 独立测试套件位于 `scripts/eyes-disclosure/tests/`。
 
 ## 验证状态
 
-- Web 版本：`v0.1.50`（每轮对话自动重新生成标题；修复未固定对话长按拖动排序；修复默认模型设置重复与模型选择无法保存；保留手机端适配与图片预览修复）。
+- Web 版本：`v0.1.51`（修复刷新后未读绿点误报；修复长思考期间 WebSocket 重连触发整页刷新；保留手机端适配、每轮标题与拖动排序修复）。
 - 上游基线：Cherry Studio `v2.2.12`，提交 `947ccd131c09475d56b60d5c42ef23fd3d114d59`。
-- 自动测试：`npm test` 148/148；Eyes/Disclosure 独立测试 34/34。
-- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.50 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json`、`public/`、`src/` 与必要的 ASAR 条目。
+- 自动测试：`npm test` 153/153；Eyes/Disclosure 独立测试 34/34。
+- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.51 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json`、`public/`、`src/` 与必要的 ASAR 条目。
 - Web 图片预览（v0.1.48）：真实生产 UI 验证两种入口——通过“上传附件”选择 PNG、以及直接粘贴 PNG 截图——悬停预览卡片与点击预览弹窗均加载成功，`/api/files/...inline=1&stage=1` 返回 `200 image/png`（测试图 2552×1308）。此前粘贴截图仍保留 `file:///__cherry_browser_file__/...` 临时路径，浏览器禁止加载导致“图片预览失败”；现将浏览器临时路径映射到已完成上传的 `web-uploads` 文件，预览不再请求 `file://`。
 - 移动端输入区（v0.1.49）：真实生产 UI 用长附件名 `17982814834364052959301523153700.jpg` 加文本消息，在 360×740、393×852、320×568 深色视口验证：富文本输入区宽度不超过 composer（360px 下编辑区 292px / 输入框 294px，修复前被撑到 341.59px）；超长附件名在 token 内省略显示（`text-overflow: ellipsis`），换行文本首字完整可见（360px 下文本起点 x=44，composer 起点 x=28）。360px 下 8 个固定工具与输入快捷面板 `+` 同处首行（y=650），输入区高度由 166px 降至 132px；320px 下工具栏按预期换行且所有按钮可命中；body 均无横向溢出。桌面 1440×900 保持原布局（composer 1282×96、工具栏单行、附件与文字同行），无移动规则泄漏。
 - 部署：2026-12-26 已切换到 `cherry-studio-web:2.2.12-web0.1.49`（在 v0.1.48 镜像上增量更新 `package*.json` 与 `public/`）。生产实例 `/healthz` 返回 200 且容器 healthy，登录后 `/api/version` 返回 `web: v0.1.49`，在线 `workspace.css` 包含长附件约束与窄屏工具栏规则并与源码哈希一致（`32419e39…`）。旧镜像 `cherry-studio-web:2.2.12-web0.1.48`、`cherry-studio-web:2.2.12-web0.1.47`、`cherry-studio-web:2.2.12-web0.1.46`、`cherry-studio-web:2.2.12-web0.1.45`、`cherry-studio-web:2.2.12-web0.1.44` 与 `2.2.12-web0.1.43` 保留用于回滚。0.1.43 曾完成登录、版本接口、附件上传/下载、真实 UI 中文隐私提示冒烟；0.1.44/0.1.45 完成健康、登录、版本接口与移动端静态资源在线校验；0.1.46 完成原生 Studio 账户/设置入口与抽屉底栏修复；0.1.47 完成手机端设置子页与通知中心修复；0.1.48 完成真实 UI 两种图片入口预览回归；本轮 0.1.49 完成真实手机视口输入区显示回归与测试会话/上传清理。
@@ -250,6 +250,10 @@ python3 scripts/export-project.py
   - 长按拖动：根因是上游虽内置 pointer/touch 长按 250ms 拖拽，但未固定对话在默认「最近活动时间」排序的助手分组下被 `canDragItem/canDropItem` 禁用。移动端运行时补丁对助手分组放行未固定对话拖拽，落下时自动切到手动排序并调用既有 `PATCH /topics/:id/order` 写入 `orderKey`。真实生产 393×852 触摸模拟：原始排序偏好 `{by:"lastActivityAt",direction:"desc"}` 下展开助手分组，未固定对话出现 `aria-roledescription="draggable"`；长按 450ms 拖动测试对话由 `[乙,甲]` 变为 `[甲,乙]`，排序偏好自动变为 `{by:"orderKey"}`，刷新后顺序保持；2 个临时主题已永久删除，排序偏好已恢复。
   - 模型设置：默认模型页从 7 行重复收敛为 5 行（默认助手 / 快速 / 翻译 / 视觉 / 绘画）；根因是打包的 ModelSettings 资产重复包含「快速模型 + 翻译模型」两段，且 Web 偏好白名单缺少 `feature.quick_assistant.model_id` 与 `feature.paintings.default_model_id`。真实生产设置页逐项修改并恢复：快速模型 DeepSeek V4 Pro、默认助手模型 DeepSeek V4 Pro、翻译模型 GPT 6 Luna、绘画模型 gpt-image-2 均可保存；最终全部恢复原值。开关「对话自动重命名」在快速模型设置抽屉中可见且为开启状态。
 - 部署：2026-12-27 已切换到 `cherry-studio-web:2.2.12-web0.1.50`（基于 v0.1.49 增量更新 `package*.json`、`public/`、`src/` 与 ASAR 的 streamManager/ModelSettings 条目）。生产实例 `/healthz` 返回 200 且容器 healthy，`/api/version` 返回 `web: v0.1.50` / 上游 `v2.2.12`；v0.1.49 及更早镜像保留用于回滚。本轮测试创建的排序/标题临时主题已全部删除（活跃对话恢复为 157 个），模型取值、标题开关与排序偏好均恢复为测试前状态。
+- 未读绿点与长思考重连（v0.1.51）：
+  - 刷新后未读绿点误报：根因是渲染器通过 `window.api.cache.broadcastSync` 写入 `topic.stream.last_seen_completion.<topicId>`，桌面 preload 经 `ipcRenderer.send('cache:sync')` 送到主进程；Web preload 的 `send` 原为空实现，导致“已读”标记只存在当前页面内存，刷新后丢失。修复新增 `src/web-cache-sync.cjs`（仅接受该未读标记的真实时间戳写入、忽略渲染器首次挂载的 `null` 默认值，保存到适配层 overlay，并在 `cache:get-all-shared` 合并返回；首次载入对现有已完成主题一次性补齐已读迁移，消除旧误报），`public/preload.js` 转发 `cache:sync`，`src/electron-adapter.cjs` 接收 `cache:sync` 并广播到其他标签页。修复前生产共享缓存实测 8 条 `topic.stream.statuses.*` 为 done，但只有 1 条 `topic.stream.last_seen_completion.*` 且为 null；修复后生产 `window.api.cache.broadcastSync({type:'shared',key:...,value:123456789})` 写入的服务端共享快照可读到 `{value:123456789}`，桥接生效。新增 `test/unread-cache.test.cjs` 覆盖只允许未读键、一次性迁移、markSeen 更新与 preload/adapter 桥接。
+  - 长思考期间自动刷新：根因是 WebSocket 事件历史仅保留最近 256 条/2MB；长思考会持续产生 `ai.stream.chunk` 等事件，短暂断线/缓冲背压或心跳误判导致重连游标落在窗口外，服务端回 `resumed:false`，Web preload 随即 `location.reload()`。整页刷新只重建前端，主进程中的模型回答继续，因此表现为“思考中网页自己刷新但回答未中断”。生产真实浏览器复现（修复前）：关闭页面 WebSocket 后发布 300 个服务端事件再重连，主框架导航从 3 次增至 4 次、页面注入 marker 丢失，确认触发 `/app/chat` 整页刷新。修复 `src/gateway.cjs`：事件重放窗口扩至 32,768 条/32MB，单连接 `bufferedAmount` 背压阈值提至 16MB，心跳容忍 2 次缺失 pong（约 40–60s）。修复后同一真实浏览器脚本发布 300 个事件再重连：导航次数保持 4 次不变、marker 仍为 `alive`、新 WebSocket 连接已建立（ws 2 条），无页面刷新。新增 `test/event-replay.test.cjs` 覆盖 300 个×约 10KB（超过旧 256 条和 2MB）断线事件完整重放且 `resumed:true`；本轮 `npm test` **153/153**。
+- 部署（v0.1.51）：`cherry-studio-web:2.2.12-web0.1.51`（FROM v0.1.50 增量更新 `package*.json`、`public/`、`src/`）；容器 healthy、`/healthz` 200、`/api/version` 返回 `web: v0.1.51`。旧镜像保留回滚。测试只临时改动 `topic.naming_prompt`（300 次用于产生事件）并恢复为空；未新建/删除用户对话、未改模型偏好；缓存临时测试标记恢复为 null。
 - 兼容性基线：桌面端与 Web 互导、MCP、Agent 等历史验证以 v2.2.9–v2.2.12 的适配记录为准；ARM64 已验证包校验与 ASAR 打包，运行需在对应架构目标环境验收。
 
 ## 已知限制

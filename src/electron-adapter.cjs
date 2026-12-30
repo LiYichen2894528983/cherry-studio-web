@@ -17,6 +17,7 @@ const { canRespondApproval } = require('./approval-policy.cjs');
 const { createMemoryService } = require('./memory/service.cjs');
 const { createTopicNamingService } = require('./topic-naming.cjs');
 const { patchRendererAsset, bustRendererReferences } = require('./web-renderer.cjs');
+const { createUnreadSharedCache, isIgnoredUnreadCacheSync } = require('./web-cache-sync.cjs');
 const webPackageVersion = require('../package.json').version;
 const { maskProviderAuth, resolveProviderAuth } = require('./provider-auth.cjs');
 const { createMcpPolicy, promptRule } = require('./mcp-policy.cjs');
@@ -79,6 +80,7 @@ function createAdapter() {
   globalThis[Symbol.for('cherry-web.memory')] = memory;
   const temporaryTopics = new Map();
   let sendEvent = () => {};
+  const unreadSharedCache = createUnreadSharedCache();
   // Web-only per-turn title service. It replaces the official summary hook so
   // normal Chat topics can be renamed from the whole branch on every reply.
   const topicNaming = createTopicNamingService({
@@ -778,8 +780,21 @@ function createAdapter() {
         return result;
       }
       if (ch === 'cache:get-all-shared') {
-        const cache = await call(event, ch);
+        let cache = await call(event, ch);
+        unreadSharedCache.seedFromShared(cache);
+        cache = unreadSharedCache.merge(cache);
         return pack(redact(Object.fromEntries(Object.entries(cache || {}).filter(([key]) => !tabCache(key)))));
+      }
+      if (ch === 'cache:sync' && args.length === 1) {
+        // The renderer marks a completed chat as read through
+        // ipcRenderer.send('cache:sync'). Web has no direct IPC; accept only the
+        // unread marker, merge it into the shared-cache snapshot and forward it
+        // to every tab so reloads (and other tabs) keep the seen state.
+        if (isIgnoredUnreadCacheSync(input)) return pack(true);
+        const entry = unreadSharedCache.apply(input);
+        if (!entry) throw forbidden();
+        try { sendEvent('cache:sync', pack([entry])); } catch {}
+        return pack(true);
       }
       if (ch === 'web:file-get') {
         const file = await files.fromStage(input);

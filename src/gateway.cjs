@@ -13,7 +13,14 @@ const COOKIE = 'cherry_web_session';
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i;
 const derivePassword = promisify(scrypt);
 const RPC_LIMIT = 2 * 1024 * 1024;
-const EVENT_LIMIT = 2 * 1024 * 1024;
+// Long reasoning turns emit many stream chunks. Keep enough replay history for
+// a WebSocket that briefly drops/reconnects during a long turn, so it can
+// resume instead of falling back to a full page reload.
+const HISTORY_MAX_ENTRIES = 32768;
+const HISTORY_MAX_BYTES = 32 * 1024 * 1024;
+const SOCKET_BUFFER_LIMIT = 16 * 1024 * 1024;
+const HEARTBEAT_INTERVAL_MS = 20_000;
+const HEARTBEAT_MAX_MISSES = 2;
 
 function safeTarget(value) {
   if (typeof value !== 'string' || !/^\/(?!\/)[^\\\r\n\t]*$/.test(value) || value.length > 2048) return '/';
@@ -130,7 +137,7 @@ function createGateway({ adapter, versions, password, publicOrigin, localDesktop
       if (route === 'ai.projection.changed' && !socket.tab.projections.has(payload?.subscriptionId)) return;
       if (route === 'ai.text.delta' && !socket.tab.text.has(payload?.requestId)) return;
     }
-    if (socket.bufferedAmount > EVENT_LIMIT) socket.close(4008, 'Reconnect for current state');
+    if (socket.bufferedAmount > SOCKET_BUFFER_LIMIT) socket.close(4008, 'Reconnect for current state');
     else socket.send(message);
   }
 
@@ -141,7 +148,7 @@ function createGateway({ adapter, versions, password, publicOrigin, localDesktop
     const entry = { seq, ch, args, message, bytes };
     history.push(entry);
     historyBytes += bytes;
-    while (history.length > 256 || historyBytes > EVENT_LIMIT) historyBytes -= history.shift().bytes;
+    while (history.length > HISTORY_MAX_ENTRIES || historyBytes > HISTORY_MAX_BYTES) historyBytes -= history.shift().bytes;
     for (const socket of sockets.clients) deliver(socket, entry);
   }
   adapter.onEvent(publish);
@@ -176,10 +183,11 @@ function createGateway({ adapter, versions, password, publicOrigin, localDesktop
     for (const [id, session] of sessions) if (session.expires <= Date.now()) expire(id);
     for (const [id, call] of calls) if (call.done && call.expires <= Date.now()) calls.delete(id);
     for (const socket of sockets.clients) {
-      if (!socket.alive) socket.terminate();
-      else { socket.alive = false; socket.ping(); }
+      if (socket.alive) { socket.alive = false; socket.missedPongs = 0; socket.ping(); }
+      else if ((socket.missedPongs = (socket.missedPongs ?? 0) + 1) >= HEARTBEAT_MAX_MISSES) socket.terminate();
+      else socket.ping();
     }
-  }, 20_000);
+  }, HEARTBEAT_INTERVAL_MS);
   tick.unref();
 
   const htmlHeaders = {
@@ -415,7 +423,7 @@ function createGateway({ adapter, versions, password, publicOrigin, localDesktop
         ws.tab = tab;
         ws.alive = true;
         auth.session.sockets.add(ws);
-        ws.on('pong', () => { ws.alive = true; });
+        ws.on('pong', () => { ws.alive = true; ws.missedPongs = 0; });
         ws.on('message', () => ws.close(1008, 'Read-only'));
         ws.on('close', () => auth.session.sockets.delete(ws));
         ws.on('error', () => ws.terminate());
