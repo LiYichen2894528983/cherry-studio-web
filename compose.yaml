@@ -21,6 +21,15 @@ services:
       CHERRY_MCP_STDIO: ${CHERRY_MCP_STDIO:-}
       CHERRY_ELECTRON_SANDBOX: ${CHERRY_ELECTRON_SANDBOX:-0}
       CHERRY_CHAT_MEMORY_DIR: ${CHERRY_CHAT_MEMORY_DIR:-}
+      CHERRY_REVEAL_MODE: ${CHERRY_REVEAL_MODE:-step-up}
+      CHERRY_REVEAL_GRANT_TTL_SECONDS: ${CHERRY_REVEAL_GRANT_TTL_SECONDS:-300}
+      CHERRY_SECURITY_DIR: ${CHERRY_SECURITY_DIR:-/data/profile/WebSecurity}
+      CHERRY_SECURITY_REQUIRE_HTTPS: ${CHERRY_SECURITY_REQUIRE_HTTPS:-1}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     cap_drop: [ALL]
     security_opt:
       - no-new-privileges:true

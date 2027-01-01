@@ -2,7 +2,7 @@
 
 > 在 Linux 服务器上自托管 Cherry Studio 的浏览器适配层：服务端运行官方 Electron Main，浏览器加载官方 React Renderer，数据继续保存在你自己的服务器上。
 
-[![Web](https://img.shields.io/badge/Web-v0.1.51-4e9d6d)](#)
+[![Web](https://img.shields.io/badge/Web-v0.1.58-4e9d6d)](#)
 [![Upstream](https://img.shields.io/badge/Upstream-v2.2.12-6c757d)](https://github.com/CherryHQ/cherry-studio/releases/tag/v2.2.12)
 [![Node.js](https://img.shields.io/badge/Node.js-%E2%89%A522-339933)](#)
 [![License](https://img.shields.io/badge/License-AGPL--3.0--only-blue)](LICENSE)
@@ -135,6 +135,10 @@ docker compose up -d --force-recreate --no-build cherry
 | `CHERRY_MCP_HTTP_URLS` | 空 | 预先信任的 MCP HTTP 地址，逗号分隔。 |
 | `CHERRY_MCP_STDIO` | 空 | 经批准的 stdio 命令与固定参数 JSON；可执行文件需事先安装。 |
 | `CHERRY_CHAT_MEMORY_DIR` | `/data/profile/ChatMemory` | 普通 Chat 长期记忆的 Markdown 目录（位于持久卷）。 |
+| `CHERRY_REVEAL_MODE` | `step-up` | 真实密钥查看模式：`step-up` 需要二级验证；仅部署者显式设为 `direct` 才启用直接显示。 |
+| `CHERRY_REVEAL_GRANT_TTL_SECONDS` | `300` | step-up 授权有效期，范围 60–900 秒；绝对过期、不滑动续期。 |
+| `CHERRY_SECURITY_DIR` | `/data/profile/WebSecurity` | 二级密码 Argon2id 哈希、限流状态与审计日志目录（位于持久卷，0700/0600）。 |
+| `CHERRY_SECURITY_REQUIRE_HTTPS` | `1` | 默认要求 `CHERRY_ORIGIN` 为 HTTPS 才开放 `/api/credentials/*`；仅本机调试可设为 `0`。 |
 | `CHERRY_ELECTRON_SANDBOX` | `0` | 默认禁用 Chromium 沙箱；仅在有隔离保障的宿主机环境中调整，并先做安全验证。 |
 
 ## 使用指南
@@ -168,9 +172,21 @@ docker compose up -d --force-recreate --no-build cherry
 - 外部 MCP 工具与有副作用的内置工具逐次审批；只读内置工具、知识库读取、`render_ui` 及随包只读 MCP 工具按白名单自动执行。
 - Agent 在 **Agent → 添加智能体** 中创建；Web 只提供受控、只读、限定工作区和文本扩展名的工具。桌面端旧 Claude Code 会话历史会保留，但不在 Web 端执行。
 
+### 真实密钥查看与二级验证
+
+- 普通设置页继续只显示掩码或虚拟句柄；真实值通过独立的 `/api/credentials/reveal` 按需读取。模型服务 API Key、网络搜索服务商配置、文档解析/MinerU API Key、**设置 → 数据 → S3 兼容存储**（Access Key ID / Secret Access Key）和 **WebDAV 密码** 字段下方都有提示与 **查看真实 Key（需二级验证）** 按钮。点击后在当前窗口弹出二级验证，只列出当前入口对应的真实 Key（例如当前服务商的 Key、当前搜索服务，或当前 S3/WebDAV 字段），可直接复制；60 秒无操作或关闭弹窗后自动清除，不用再去全部凭据列表里查找。**Web 设置 → 🔑 真实密钥** 仍保留完整列表，并提供分类筛选按钮与搜索框（可按服务商、凭据名称、字段过滤）。
+- 覆盖六类当前被掩码的凭据：模型服务商 API Key、服务商 `authConfig` 敏感字段（AWS/GCP）、搜索服务 `apiKeys`/`basicAuthPassword`、MinerU 等文件处理 `apiKeys`、远程备份 S3/WebDAV 凭据、消息通道被掩码的配置字段。
+- 默认 `step-up`：首次打开 `/credentials` 先填写登录密码并设置至少 6 个字符的二级密码；查看或复制真实值前需要二次验证，授权默认 5 分钟（绝对过期）。点击“复制”不会在页面展示真实值；点击“显示”会在当前页面内存中临时显示，30 秒无操作、窗口失焦、页面隐藏、授权到期或点击“立即锁定”后自动清除。真实值不写入 LocalStorage、IndexedDB、URL 或日志。
+- 二级密码只保存 Argon2id（`m=19456 KiB, t=2, p=1`，16 字节随机盐、32 字节输出）PHC 哈希；文件位于 `/data/profile/WebSecurity/credentials.json`（0600，目录 0700）。同一时间只执行一个 Argon2 验证，单次验证内存约 19 MiB，适合 2C2G。
+- 同一登录会话连续 5 次验证失败会锁定 15 分钟；重复触发递增到 30/60 分钟；同一 IP 每小时 20 次失败锁定 1 小时，返回 `429` 与 `Retry-After`。成功验证会清零计数。限流状态仅保存会话/来源哈希与到期时间。
+- 退出登录、修改二级密码、立即锁定都会撤销当前查看授权；容器重启后内存授权失效，需要重新验证。忘记二级密码只能由服务器管理员在运维侧清除 `WebSecurity` 中的凭据文件后重启，不提供邮件/短信找回。
+- 仅部署者在 `.env` 中显式设置 `CHERRY_REVEAL_MODE=direct` 才直接显示；默认 `step-up` 不会自动降级，页面不能切换模式。`/api/credentials/*` 默认要求公开 origin 为 HTTPS，否则返回 `403 HTTPS_REQUIRED`。
+- 审计记录保存在 `/data/profile/WebSecurity/audit.log`（JSONL，0600）：记录验证成功/失败/锁定、设置/修改二级密码、reveal、锁定等，只含会话哈希、来源 IP、凭据定位信息，不含 Key、密码或验证码。文件按日志大小/日期轮转，7 天后 gzip，保留 90 天、总量上限 50 MB。审计写入失败时 reveal 拒绝返回真实值（fail-closed）。
+- 当前版本未包含 TOTP、恢复码与多用户/RBAC；这些属于后续可选增强。
+
 ### HTTPS 与反向代理
 
-将 `CHERRY_PUBLISH_BIND` 设为 `127.0.0.1`，`CHERRY_ORIGIN` 设为公开 HTTPS 地址，反向代理需保留 Host 并转发 WebSocket Upgrade。Caddy 示例：
+将 `CHERRY_PUBLISH_BIND` 设为 `127.0.0.1`，`CHERRY_ORIGIN` 设为公开 HTTPS 地址，反向代理需保留 Host 并转发 WebSocket Upgrade；使用真实密钥查看时请同时转发真实客户端 IP 到 `X-Real-IP`，否则限流会归并到代理回环地址。Caddy 示例：
 
 ```caddyfile
 cherry.example.com {
@@ -235,10 +251,10 @@ python3 scripts/export-project.py
 
 ## 验证状态
 
-- Web 版本：`v0.1.51`（修复刷新后未读绿点误报；修复长思考期间 WebSocket 重连触发整页刷新；保留手机端适配、每轮标题与拖动排序修复）。
+- Web 版本：`v0.1.58`（禁止浏览器密码管理器把登录密码自动填入 API Key/Secret/WebDAV 密码输入框；服务端拒绝把 WebUI 登录密码保存为任何支持的 API 凭据；再次恢复 Tavily 原密钥；保留临近弹窗验证、S3/WebDAV 入口、凭据页分类搜索、二级密码最小 6 位、Argon2id 与 HTTPS）。
 - 上游基线：Cherry Studio `v2.2.12`，提交 `947ccd131c09475d56b60d5c42ef23fd3d114d59`。
-- 自动测试：`npm test` 153/153；Eyes/Disclosure 独立测试 34/34。
-- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.51 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json`、`public/`、`src/` 与必要的 ASAR 条目。
+- 自动测试：`npm test` 164/164；Eyes/Disclosure 独立测试 34/34。
+- 构建：v0.1.43 已按 Dockerfile 完成 Linux amd64 干净全量构建；v0.1.44–v0.1.58 基于 clean v0.1.43 或上一版镜像增量更新 `package*.json`、`public/`、`src/`、依赖与必要的 ASAR 条目。
 - Web 图片预览（v0.1.48）：真实生产 UI 验证两种入口——通过“上传附件”选择 PNG、以及直接粘贴 PNG 截图——悬停预览卡片与点击预览弹窗均加载成功，`/api/files/...inline=1&stage=1` 返回 `200 image/png`（测试图 2552×1308）。此前粘贴截图仍保留 `file:///__cherry_browser_file__/...` 临时路径，浏览器禁止加载导致“图片预览失败”；现将浏览器临时路径映射到已完成上传的 `web-uploads` 文件，预览不再请求 `file://`。
 - 移动端输入区（v0.1.49）：真实生产 UI 用长附件名 `17982814834364052959301523153700.jpg` 加文本消息，在 360×740、393×852、320×568 深色视口验证：富文本输入区宽度不超过 composer（360px 下编辑区 292px / 输入框 294px，修复前被撑到 341.59px）；超长附件名在 token 内省略显示（`text-overflow: ellipsis`），换行文本首字完整可见（360px 下文本起点 x=44，composer 起点 x=28）。360px 下 8 个固定工具与输入快捷面板 `+` 同处首行（y=650），输入区高度由 166px 降至 132px；320px 下工具栏按预期换行且所有按钮可命中；body 均无横向溢出。桌面 1440×900 保持原布局（composer 1282×96、工具栏单行、附件与文字同行），无移动规则泄漏。
 - 部署：2026-12-26 已切换到 `cherry-studio-web:2.2.12-web0.1.49`（在 v0.1.48 镜像上增量更新 `package*.json` 与 `public/`）。生产实例 `/healthz` 返回 200 且容器 healthy，登录后 `/api/version` 返回 `web: v0.1.49`，在线 `workspace.css` 包含长附件约束与窄屏工具栏规则并与源码哈希一致（`32419e39…`）。旧镜像 `cherry-studio-web:2.2.12-web0.1.48`、`cherry-studio-web:2.2.12-web0.1.47`、`cherry-studio-web:2.2.12-web0.1.46`、`cherry-studio-web:2.2.12-web0.1.45`、`cherry-studio-web:2.2.12-web0.1.44` 与 `2.2.12-web0.1.43` 保留用于回滚。0.1.43 曾完成登录、版本接口、附件上传/下载、真实 UI 中文隐私提示冒烟；0.1.44/0.1.45 完成健康、登录、版本接口与移动端静态资源在线校验；0.1.46 完成原生 Studio 账户/设置入口与抽屉底栏修复；0.1.47 完成手机端设置子页与通知中心修复；0.1.48 完成真实 UI 两种图片入口预览回归；本轮 0.1.49 完成真实手机视口输入区显示回归与测试会话/上传清理。
@@ -254,6 +270,37 @@ python3 scripts/export-project.py
   - 刷新后未读绿点误报：根因是渲染器通过 `window.api.cache.broadcastSync` 写入 `topic.stream.last_seen_completion.<topicId>`，桌面 preload 经 `ipcRenderer.send('cache:sync')` 送到主进程；Web preload 的 `send` 原为空实现，导致“已读”标记只存在当前页面内存，刷新后丢失。修复新增 `src/web-cache-sync.cjs`（仅接受该未读标记的真实时间戳写入、忽略渲染器首次挂载的 `null` 默认值，保存到适配层 overlay，并在 `cache:get-all-shared` 合并返回；首次载入对现有已完成主题一次性补齐已读迁移，消除旧误报），`public/preload.js` 转发 `cache:sync`，`src/electron-adapter.cjs` 接收 `cache:sync` 并广播到其他标签页。修复前生产共享缓存实测 8 条 `topic.stream.statuses.*` 为 done，但只有 1 条 `topic.stream.last_seen_completion.*` 且为 null；修复后生产 `window.api.cache.broadcastSync({type:'shared',key:...,value:123456789})` 写入的服务端共享快照可读到 `{value:123456789}`，桥接生效。新增 `test/unread-cache.test.cjs` 覆盖只允许未读键、一次性迁移、markSeen 更新与 preload/adapter 桥接。
   - 长思考期间自动刷新：根因是 WebSocket 事件历史仅保留最近 256 条/2MB；长思考会持续产生 `ai.stream.chunk` 等事件，短暂断线/缓冲背压或心跳误判导致重连游标落在窗口外，服务端回 `resumed:false`，Web preload 随即 `location.reload()`。整页刷新只重建前端，主进程中的模型回答继续，因此表现为“思考中网页自己刷新但回答未中断”。生产真实浏览器复现（修复前）：关闭页面 WebSocket 后发布 300 个服务端事件再重连，主框架导航从 3 次增至 4 次、页面注入 marker 丢失，确认触发 `/app/chat` 整页刷新。修复 `src/gateway.cjs`：事件重放窗口扩至 32,768 条/32MB，单连接 `bufferedAmount` 背压阈值提至 16MB，心跳容忍 2 次缺失 pong（约 40–60s）。修复后同一真实浏览器脚本发布 300 个事件再重连：导航次数保持 4 次不变、marker 仍为 `alive`、新 WebSocket 连接已建立（ws 2 条），无页面刷新。新增 `test/event-replay.test.cjs` 覆盖 300 个×约 10KB（超过旧 256 条和 2MB）断线事件完整重放且 `resumed:true`；本轮 `npm test` **153/153**。
 - 部署（v0.1.51）：`cherry-studio-web:2.2.12-web0.1.51`（FROM v0.1.50 增量更新 `package*.json`、`public/`、`src/`）；容器 healthy、`/healthz` 200、`/api/version` 返回 `web: v0.1.51`。旧镜像保留回滚。测试只临时改动 `topic.naming_prompt`（300 次用于产生事件）并恢复为空；未新建/删除用户对话、未改模型偏好；缓存临时测试标记恢复为 null。
+- 剪贴板复制（v0.1.52）：
+  - 根因：模型编辑抽屉内的 `Qwen3.8 Flash` 模型 ID 复制按钮由上游 `useCopyToClipboard` / `CopyButton` 调用 `navigator.clipboard.writeText`。当前为 HTTP 非安全上下文，`public/browser-compat.js` 降级为临时 `textarea` + `document.execCommand('copy')`；但模型抽屉基于 Radix Dialog `role="dialog"` 并启用焦点陷阱，原降级把临时输入框追加到 `document.body`，聚焦立刻被 FocusScope 抢回抽屉内按钮，选区丢失，`execCommand('copy')` 仍可能返回 true，导致界面提示“已复制”而剪贴板实际为空。
+  - 修复：`public/browser-compat.js` 的降级文本框优先追加到触发焦点所在的 `[role="dialog"]`、`[role="alertdialog"]` 或 `[aria-modal="true"]` 容器内，复制完成后移除并恢复原焦点；不在焦点陷阱内时仍追加到 `document.body`。新增 `test/browser-compat.test.cjs` 焦点陷阱场景、无对话框场景以及复制被拒绝时清理/拒绝用例。
+  - 生产验证：修复前（v0.1.51）真实页面点击复制后粘贴回读 `pasted=""`、`modelId="qwen3.8-flash"`、toast 仍显示“已复制”；部署 v0.1.52 后同一真实页面与同一抽屉复测 `pasted="qwen3.8-flash"`、`match=true`，toast 为“已复制”。`npm test` **155/155**。测试临时登录会话已通过 `/api/auth/logout` 撤销；浏览器临时文本框、状态文件、脚本与截图已删除；未保存任何模型设置（该服务商 `updated_at` 保持 `1796030350181`，仍为 1 条原始 API Key 记录）。
+- 部署（v0.1.52）：`cherry-studio-web:2.2.12-web0.1.52`（FROM v0.1.51 增量更新 `package*.json`、`public/`、`src/`）；容器 healthy、`/healthz` 返回 `{"ready":true}`、`/api/version` 返回 `web: v0.1.52`；旧镜像保留回滚。
+- 真实密钥查看与二级验证（v0.1.53）：
+  - 实现：新增 `src/credentials/registry.cjs`（六类凭据白名单、列表与按引用解析）、`security.cjs`（Argon2id `m=19456,t=2,p=1`、5 分钟内存授权、会话/IP 失败锁定、状态与凭据文件 0600）、`audit.cjs`（JSONL 轮转/gzip/90 天/50MB，写入失败 fail-closed）；新增 `/api/credentials/{items,security/password,step-up/password,step-up/lock,reveal,audit}` 路由；新增 `/credentials` 页面与 `public/credentials.{js,css}`，Web 设置 account 页增加入口；普通设置读取接口仍返回掩码/句柄。新增依赖 `@node-rs/argon2@2.2.2`；compose 增加 reveal 配置环境变量与 json-file 日志 `10m × 3`；`.env.example` 同步。
+  - 生产 API 验证（HTTPS）：列表返回 23 项（模型 Key 18、搜索 Key 2、备份凭据 2、文件处理 Key 1）；未设二级密码 reveal 返回 `409 SETUP_REQUIRED`；设置临时密码后未 step-up 返回 `403 STEP_UP_REQUIRED`；错误密码 401；正确验证成功后 Cookie 为 `cherry_web_reveal=...; Path=/api/credentials; HttpOnly; SameSite=Strict; Secure; Max-Age=300`；reveal 返回的阿里云百炼（plan）Key 与 SQLite 中原始值一致（长度为 116，不打印内容），响应包含 `no-store, no-cache, must-revalidate`、`Pragma: no-cache`、`Vary: Cookie`；审计条目不含该 Key；立即锁定后旧授权失效；退出登录后旧授权失效。模型服务 `updated_at` 未改变。
+  - 生产 UI 验证（本机无头 Chrome，HTTPS）：`/credentials` 页面无 JS 错误，渲染 23 张凭据卡片；点击复制先弹出二级验证，验证通过后剪贴板内容与 reveal 返回值一致（长度 116）且卡片仍显示掩码；点击显示后页面值与剪贴板一致，点击隐藏、立即锁定后恢复掩码和验证面板。
+  - TLS/部署：Nginx 在 `18080` 启用 TLS，Cherry Studio 仅监听 `127.0.0.1:18081`；私有 CA 指纹 `7C:A7:1E:26:E6:9D:21:40:6E:3F:60:79:49:62:DB:4E:CD:7F:33:36:67:46:56:29:A3:EA:0C:9E:7C:F4:A6:47`，叶证书 SAN `IP:115.191.20.180, IP:127.0.0.1`、有效期 365 天；已安装每周证书续期 cron（剩余 <30 天时重签并 reload Nginx）；根 CA 公钥文件 `cherry-web-local-ca.crt` SHA-256 `88988260c0774080cbee85149fe82bf05f32d7c26a96a967e4f197e179aef70d` 已交付到工作区。容器 `cherry-studio-web:2.2.12-web0.1.53` healthy、`/api/version` 返回 `web: v0.1.53`，旧镜像保留回滚。
+  - 清理：临时二级密码、`state.json` 与测试审计文件已从持久卷删除，容器已重启并确认 `passwordConfigured=false`（由用户自行设置二级密码）；测试登录会话已退出，服务器与本地临时脚本、状态文件和截图已删除；`/tmp` 构建上下文已清理。当前工作区 `v0.1.53` 改动尚未执行 Git 提交/推送。
+- 嵌入与提示修复（v0.1.54）：
+  - 现象与根因：在 Web 设置内嵌面板点击安全页时 iframe 显示“拒绝连接”。`/credentials` 之前返回 `frame-ancestors 'none'` / `X-Frame-Options: DENY`，而内嵌 account 页的链接未带 `embed=1`；网络本身正常。
+  - 修复：`/credentials?embed=1` 使用仅允许同源 iframe 的响应头（`frame-ancestors 'self'`、`X-Frame-Options: SAMEORIGIN`），独立 `/credentials` 仍保持 `frame-ancestors 'none'`/`DENY`；内嵌 account 页不再显示旧链接，Web 设置顶层新增“🔑 真实密钥”标签；`public/preload.js` 在模型 API Key 配置字段（`[data-ui="settings.provider-field"]`）下方注入明显提示“此处显示或复制的是掩码/虚拟值，不是真实 Key。真实 API Key 需完成二级验证后才能查看或复制。”和“查看真实 Key（需二级验证）”按钮，点击打开 Web 设置 → 真实密钥标签。
+  - 生产验证：`v0.1.54` 容器 healthy、`/api/version` 返回 `web: v0.1.54`；本机无头 Chrome（HTTPS）打开真实模型服务页面确认提示与按钮出现，点击后面板激活 `credentials` 标签，iframe 加载 `/credentials?embed=1&theme=dark`，渲染 23 条凭据且无 JS 错误；独立 `/credentials` 仍可访问。测试会话已退出，未写入二级密码或审计记录，本地/服务器临时文件已删除。`npm test` **163/163**。
+- 二级密码策略（v0.1.55）：最小长度由 12 个字符调整为 **6 个字符**（最多 256 个字符，仍不能与登录密码相同、不能含控制字符）；`src/credentials/security.cjs` 后端校验与 `/credentials` 页面 `minlength="6"` 同步更新。新增测试覆盖 5 位被拒绝（`WEAK_PASSWORD`）、6 位可设置并完成验证；`npm test` **164/164**。已有二级密码哈希不受影响，仍可正常验证。
+- Tavily 恢复与搜索/文档入口（v0.1.56）：
+  - 恢复：从旧数据库备份 `cherrystudio.sqlite.skill-cleanup-backup-20260808` 中找到原来的 41 位 `tvly-` 开头密钥，仅替换 `chat.web_search.provider_overrides.tavily.apiKeys[0]` 并通过应用 `preference:set` 写回；Firecrawl、智谱、deepseek、exa 等其他 provider 的哈希保持不变。恢复后应用接口 `web_search.search_keywords` 返回 `200 ok`（事后直接探测 Tavily 证实该接口返回成功并不代表上游搜索成功）。直接向 Tavily API 用该原密钥探测：认证有效但返回 HTTP **432** `This request exceeds your plan's set usage limit`，说明原密钥已超出套餐额度，并非密钥错误。恢复过程未打印密钥，也未改动 WebUI 登录密码；该登录密码曾被保存为搜索 Key，仍建议用户更换并检查浏览器自动填充。
+  - 可见入口：`public/preload.js` 的提示注入同时覆盖模型 `settings.provider-field` 与搜索/文档处理通用的 `ui.setting-row`（其中含 `input[type="password"][aria-label="API 密钥"]` 的字段）；网络搜索服务商展开配置后与文档解析/MinerU 的 API Key 字段下方都会显示提示和“查看真实 Key（需二级验证）”按钮，点击打开 Web 设置 → 真实密钥。当前 OCR 页只有本地 PaddleOCR，没有 API Key 字段；若以后配置带 API Key 的 OCR 服务，也会命中同一通用入口。
+  - 生产验证（本机无头 Chrome，HTTPS）：展开 Tavily 配置后提示出现，输入框值是 `cherry-web-search-stored-…` 虚拟句柄（长度 89）；文档解析 API Key 值是 `cherry-web-file-processing-stored-…` 虚拟句柄（长度 98）；两处按钮均可打开 credentials 面板，iframe 加载 `/credentials?embed=1&theme=dark` 并显示 23 项凭据，无 JS 错误。镜像 `cherry-studio-web:2.2.12-web0.1.56` healthy、`/api/version` 返回 `v0.1.56`；`npm test` **164/164**。未改动用户二级密码/WebSecurity 数据；测试会话已退出，临时文件已清理。
+- 就近验证与凭据页筛选（v0.1.57）：
+  - 当前字段旁的即时弹窗：`public/preload.js` 新增 `openQuickReveal`，模型服务 API Key 按当前选中服务商 ID（`settings.provider-list-item.button[data-selected=true]` 的 `data-testid`）过滤；网络搜索只显示 `web-search` 分类；文档解析只显示 `file-processing`；S3 Access Key ID、S3 Secret Access Key、WebDAV 密码按各自 `backup` key 只显示对应 1 项。弹窗内完成二级验证，值在弹窗内显示并可复制，60 秒无操作/关闭即清除；不再跳去全部凭据列表。
+  - 备份入口：`ui.setting-row` 内 `Access Key ID`、`Secret Access Key`、`WebDAV 密码` 字段在已有值时显示同样的提示与“查看真实 Key（需二级验证）”按钮；当前生产 S3 页 2 个入口、WebDAV 页 1 个入口。
+  - Web 设置真实密钥页：新增分类筛选按钮（全部、模型服务、搜索服务、MinerU/文件处理、远程备份，按实际数量显示）与搜索框，可按服务商、凭据名称、字段等过滤；当前清单 24 项（模型 18、搜索 2、文档 1、备份 3）。
+  - 生产页面验证（本机无头 Chrome，HTTPS）：模型服务弹窗标题为 `查看真实 Key · 阿里云百炼（plan）` 且只含 1 项；网络搜索只含 firecrawl/tavily 2 项；文档解析只含 mineru 1 项；WebDAV 只含 WebDAV 密码 1 项；S3 只含 S3 Access Key ID 1 项；弹窗内复制结果与显示值一致。凭据页分类筛选“搜索服务”得到 2 项，搜索 `MinerU` 得到 1 项，无匹配时显示“没有匹配的凭据”。浏览器测试对解锁/取值响应做了拦截模拟，未使用或修改用户已设置的二级密码；后端解锁/reveal 接口已在前面版本用真实 Argon2id 验证。`npm test` **164/164**，镜像 `cherry-studio-web:2.2.12-web0.1.57` healthy、`/api/version` 返回 `v0.1.57`；未改动用户 WebSecurity 数据，测试会话已退出、临时文件已清理。
+- 自动填充防护（v0.1.58）：
+  - 再次核对发现 `chat.web_search.provider_overrides.tavily.apiKeys[0]` 又变回了 9 位 WebUI 登录密码；从备份再次恢复原始 41 位 `tvly-` 密钥后，其他 provider 哈希不变。直接探测 Tavily API 返回 HTTP **432**（`This request exceeds your plan's set usage limit`），不是 401；原密钥仍通过认证，但账号套餐额度已用完，需要等待月度重置、在 Tavily 控制台开启按量付费/提高限额或升级套餐，或者临时改用其他搜索服务商。
+  - 前端防自动填充：`public/preload.js` 的 `protectCredentialInputs()` 对 `API 密钥`/`API Key`/`Access Key ID`/`Secret Access Key`/`WebDAV 密码` 输入框设置 `autocomplete="new-password"`、`data-lpignore`、`data-1p-ignore`、`data-bwignore`、`data-protonpass-ignore`，并将 password 输入转为 `type="text"` + `-webkit-text-security: disc`，避免 Chromium 密码管理器把登录密码当作站点密码自动填入；登录页的密码框保持 `type="password"`。生产页面实测：搜索/文档 API Key、WebDAV 密码、S3 Secret Access Key 均为 `type=text`、`autocomplete=new-password`、`textSecurity=disc`，Access Key ID 也为 `autocomplete=new-password`；搜索/文档字段值仍为虚拟句柄。
+  - 服务端防误填：网关 RPC 在 `preference:set`、`preference:set-multiple`（搜索、文件处理、S3/WebDAV 备份凭据）以及 `data-api:request` 的供应商 API Key 写入前检查，若提交值恰好等于 WebUI 登录密码则返回 `400 CREDENTIAL_EQUALS_LOGIN_PASSWORD`，不落盘。生产实测同一校验返回 400，Tavily 原密钥仍为 41 位且不是登录密码。
+  - 验证与状态：`npm test` **164/164**；镜像 `cherry-studio-web:2.2.12-web0.1.58` healthy、`/api/version` 返回 `v0.1.58`；未改动用户 WebSecurity/二级密码数据；测试会话已退出，本地/服务器临时文件已清理。Tavily 搜索仍会因账户额度 432 失败，这是 Tavily 侧套餐限额，不是 WebUI 配置问题。
+- 已知限制（v0.1.58）：按用户要求暂不实现 TOTP/恢复码；仍未支持多用户/RBAC。当前为单口令共享登录，`direct` 模式下任何能登录页面的用户都能查看全部已登记凭据，因此默认保持 `step-up`。
 - 兼容性基线：桌面端与 Web 互导、MCP、Agent 等历史验证以 v2.2.9–v2.2.12 的适配记录为准；ARM64 已验证包校验与 ASAR 打包，运行需在对应架构目标环境验收。
 
 ## 已知限制

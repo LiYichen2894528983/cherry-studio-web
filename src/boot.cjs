@@ -14,6 +14,15 @@ app.setPath('userData', profile);
 if (env.CHERRY_RESTART_BY_CONTAINER === '1') app.relaunch = () => {};
 const password = configuredPassword(env);
 delete env.CHERRY_PASSWORD;
+const securityDir = env.CHERRY_SECURITY_DIR
+  ? (path.isAbsolute(env.CHERRY_SECURITY_DIR) ? env.CHERRY_SECURITY_DIR : path.join(profile, env.CHERRY_SECURITY_DIR))
+  : path.join(profile, 'WebSecurity');
+const securityOptions = {
+  dir: securityDir,
+  mode: env.CHERRY_REVEAL_MODE === 'direct' ? 'direct' : 'step-up',
+  grantTtlSeconds: Number(env.CHERRY_REVEAL_GRANT_TTL_SECONDS || 300),
+  requireHttps: env.CHERRY_SECURITY_REQUIRE_HTTPS !== '0'
+};
 const port = Number(env.CHERRY_PORT || '8080');
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('CHERRY_PORT 无效');
 const adapter = createAdapter();
@@ -24,7 +33,8 @@ const versions = createVersions({
 const gateway = createGateway({
   adapter, versions, password, publicOrigin: env.CHERRY_ORIGIN,
   localDesktop: env.CHERRY_RESTART_BY_CONTAINER !== '1' && ['127.0.0.1', '::1'].includes(env.CHERRY_BIND),
-  sessionFile: path.join(profile, 'web-sessions.json')
+  sessionFile: path.join(profile, 'web-sessions.json'),
+  credentials: securityOptions
 });
 gateway.server.on('error', (error) => { console.error('Web 监听失败', error.code); app.exit(1); });
 gateway.server.listen(port, env.CHERRY_BIND || '0.0.0.0', () => console.log('Cherry Studio Web is listening on port', port));

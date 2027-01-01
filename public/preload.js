@@ -502,6 +502,7 @@
 
   const STUDIO_WEB_SETTINGS_TABS = [
     { id: 'memory', label: '对话记忆', icon: '🧠', src: '/memory?embed=1' },
+    { id: 'credentials', label: '真实密钥', icon: '🔑', src: '/credentials?embed=1' },
     { id: 'backup', label: '备份与迁移', icon: '💾', src: '/account?embed=backup' },
     { id: 'service', label: '服务与更新', icon: '⚙️', src: '/account?embed=service' }
   ];
@@ -640,6 +641,337 @@
     setStudioWebTab(tabId);
     setStudioWebMobileView(mobileUiQuery.matches && !container ? 'menu' : 'detail');
   }
+  function ensureRealKeyHintStyles() {
+    if (document.getElementById('cherry-web-real-key-styles')) return;
+    const style = document.createElement('style');
+    style.id = 'cherry-web-real-key-styles';
+    style.textContent = `
+.cherry-web-real-key-hint{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border:1px solid var(--border,rgba(128,128,128,.28));border-radius:8px;background:color-mix(in srgb,var(--muted,rgba(128,128,128,.18)) 28%,transparent);color:var(--muted-foreground,inherit);font-size:12px;line-height:1.5}
+.cherry-web-real-key-open{border:1px solid color-mix(in srgb,var(--primary,#277a51) 65%,var(--border,#dfe2e5));background:transparent;color:var(--primary,#277a51);border-radius:7px;padding:4px 9px;min-height:28px;font:inherit;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.cherry-web-real-key-open:hover{background:color-mix(in srgb,var(--primary,#277a51) 12%,transparent)}
+.cherry-quick-reveal-backdrop{position:fixed;inset:0;z-index:2147483200;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55)}
+.cherry-quick-reveal{width:min(640px,100%);max-height:min(84vh,760px);display:flex;flex-direction:column;background:var(--background,#161719);color:var(--foreground,#f2f3f4);border:1px solid var(--border,#3c3f43);border-radius:14px;box-shadow:0 24px 80px rgba(0,0,0,.5);font:14px/1.55 system-ui,sans-serif}
+.cherry-quick-reveal-head{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--border,#3c3f43)}
+.cherry-quick-reveal-title{font-weight:700;font-size:15px;flex:1;min-width:0;overflow-wrap:anywhere}
+.cherry-quick-reveal-close{border:0;background:transparent;color:var(--muted-foreground,#b6bbc1);font:inherit;padding:4px 8px;border-radius:6px;cursor:pointer;min-height:30px}
+.cherry-quick-reveal-close:hover{background:color-mix(in srgb,var(--foreground,#fff) 10%,transparent)}
+.cherry-quick-reveal-body{padding:14px 18px 18px;overflow:auto}
+.cherry-quick-reveal-message{color:var(--muted-foreground,#b6bbc1);font-size:13px;margin:0 0 10px;overflow-wrap:anywhere}
+.cherry-quick-reveal-message.error{color:var(--destructive,#ff98a6)}
+.cherry-quick-reveal form{display:flex;flex-direction:column;gap:8px}
+.cherry-quick-reveal label{font-size:13px;font-weight:600}
+.cherry-quick-reveal input[type=password]{width:100%;min-height:38px;border:1px solid var(--border,#3c3f43);border-radius:8px;background:var(--background,#161719);color:inherit;padding:8px 10px;font:inherit}
+.cherry-quick-reveal-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}
+.cherry-quick-reveal button.cherry-quick-reveal-primary{border:1px solid var(--primary,#277a51);background:var(--primary,#277a51);color:var(--primary-foreground,#fff);border-radius:8px;padding:7px 12px;font:inherit;font-weight:600;cursor:pointer;min-height:36px}
+.cherry-quick-reveal button.cherry-quick-reveal-secondary{border:1px solid var(--border,#3c3f43);background:transparent;color:inherit;border-radius:8px;padding:6px 10px;font:inherit;cursor:pointer;min-height:34px}
+.cherry-quick-reveal-item{border:1px solid var(--border,#3c3f43);border-radius:10px;padding:10px 12px;margin-top:10px}
+.cherry-quick-reveal-item-head{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin-bottom:6px}
+.cherry-quick-reveal-item-owner{font-weight:700}
+.cherry-quick-reveal-item-label{color:var(--muted-foreground,#b6bbc1);font-size:12px}
+.cherry-quick-reveal-value{display:block;border:1px dashed var(--border,#3c3f43);border-radius:7px;padding:8px 10px;font:13px/1.5 ui-monospace,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;user-select:all}
+.cherry-quick-reveal-copy{margin-top:8px}
+`;
+    document.head.append(style);
+  }
+
+  let quickRevealState = null;
+  function closeQuickReveal() {
+    if (!quickRevealState) return;
+    if (quickRevealState.hideTimer) clearTimeout(quickRevealState.hideTimer);
+    quickRevealState.values.clear();
+    quickRevealState.backdrop.remove();
+    quickRevealState = null;
+  }
+  async function quickFetch(path, options = {}) {
+    const request = { credentials: 'same-origin', cache: 'no-store', ...options };
+    if (options.body !== undefined) request.headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+    const response = await fetch(path, request);
+    let body = {};
+    try { body = await response.json(); } catch {}
+    if (!response.ok || body.ok === false) {
+      const error = new Error(body.e || '请求失败');
+      error.status = response.status; error.code = body.code || ''; error.retryAfter = response.headers.get('Retry-After') || '';
+      throw error;
+    }
+    return body;
+  }
+  async function quickCopyText(text) {
+    if (navigator.clipboard?.writeText) {
+      try { await navigator.clipboard.writeText(text); return; } catch {}
+    }
+    const field = document.createElement('textarea');
+    const previous = document.activeElement;
+    const dialog = typeof previous?.closest === 'function' ? previous.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]') : null;
+    field.value = String(text);
+    field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
+    field.setAttribute('readonly', '');
+    (dialog || document.body).append(field);
+    try {
+      field.focus({ preventScroll: true }); field.select(); field.setSelectionRange(0, field.value.length);
+      if (!document.execCommand('copy')) throw new Error('复制失败');
+    } finally { field.remove(); previous?.focus?.({ preventScroll: true }); }
+  }
+  function currentProviderScope() {
+    const selected = document.querySelector('[data-ui="settings.provider-list-item.button"][data-selected="true"]');
+    if (!selected) return { kind: 'provider' };
+    const testId = selected.getAttribute('data-testid') || '';
+    if (testId.startsWith('provider-list-item-')) return { kind: 'provider', providerId: testId.slice('provider-list-item-'.length) };
+    return { kind: 'provider', providerName: (selected.innerText || '').trim() };
+  }
+  function filterQuickItems(items, scope) {
+    if (!Array.isArray(items)) return [];
+    if (scope.kind === 'provider') return items.filter((item) => (item.source === 'provider-api-key' || item.source === 'provider-auth') &&
+      (scope.providerId ? item.providerId === scope.providerId : item.ownerName === scope.providerName));
+    if (scope.kind === 'search') return items.filter((item) => item.source === 'web-search');
+    if (scope.kind === 'file-processing') return items.filter((item) => item.source === 'file-processing');
+    if (scope.kind === 'backup') return items.filter((item) => item.source === 'backup' && item.key === scope.key);
+    return [];
+  }
+  function quickRevealTitle(scope, items) {
+    if (scope.kind === 'provider') return '查看真实 Key · ' + (items[0]?.ownerName || '模型服务');
+    if (scope.kind === 'search') return '查看真实 Key · 网络搜索';
+    if (scope.kind === 'file-processing') return '查看真实 Key · 文档解析';
+    if (scope.kind === 'backup') return '查看真实 Key · ' + (String(scope.key || '').includes('webdav') ? 'WebDAV' : 'S3 兼容存储');
+    return '查看真实 Key';
+  }
+  function resetQuickRevealTimer() {
+    const state = quickRevealState;
+    if (!state || !state.values.size) return;
+    if (state.hideTimer) clearTimeout(state.hideTimer);
+    state.hideTimer = setTimeout(() => { if (quickRevealState === state) closeQuickReveal(); }, 60_000);
+  }
+  function setQuickMessage(text, isError = false) {
+    const state = quickRevealState;
+    if (!state) return null;
+    state.body.textContent = '';
+    const message = document.createElement('p');
+    message.className = 'cherry-quick-reveal-message' + (isError ? ' error' : '');
+    message.textContent = text;
+    state.body.append(message);
+    return state.body;
+  }
+  function renderQuickError(text) {
+    const body = setQuickMessage(text, true);
+    if (!body) return;
+    const actions = document.createElement('div'); actions.className = 'cherry-quick-reveal-actions';
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'cherry-quick-reveal-secondary'; close.textContent = '关闭'; close.addEventListener('click', closeQuickReveal);
+    actions.append(close); body.append(actions);
+  }
+  function renderQuickSetup() {
+    const body = setQuickMessage('尚未设置二级密码。请先设置二级密码后再查看真实 Key。');
+    if (!body) return;
+    const actions = document.createElement('div'); actions.className = 'cherry-quick-reveal-actions';
+    const open = document.createElement('button'); open.type = 'button'; open.className = 'cherry-quick-reveal-primary'; open.textContent = '去设置二级密码';
+    open.addEventListener('click', () => { closeQuickReveal(); openStudioWebPanel('credentials'); });
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'cherry-quick-reveal-secondary'; cancel.textContent = '取消'; cancel.addEventListener('click', closeQuickReveal);
+    actions.append(open, cancel); body.append(actions);
+  }
+  function renderQuickUnlock(messageText, isError = false) {
+    const state = quickRevealState;
+    if (!state) return;
+    state.values.clear();
+    const body = setQuickMessage(messageText || '请输入二级密码；验证通过后显示当前入口对应的真实 Key。', isError);
+    if (!body) return;
+    const form = document.createElement('form'); form.autocomplete = 'off';
+    const label = document.createElement('label'); label.textContent = '二级密码'; label.htmlFor = 'cherry-quick-reveal-password';
+    const input = document.createElement('input'); input.type = 'password'; input.id = 'cherry-quick-reveal-password'; input.autocomplete = 'off'; input.required = true; input.maxLength = 256;
+    const actions = document.createElement('div'); actions.className = 'cherry-quick-reveal-actions';
+    const submit = document.createElement('button'); submit.type = 'submit'; submit.className = 'cherry-quick-reveal-primary'; submit.textContent = '验证并查看';
+    const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'cherry-quick-reveal-secondary'; cancel.textContent = '取消'; cancel.addEventListener('click', closeQuickReveal);
+    actions.append(submit, cancel);
+    form.append(label, input, actions); body.append(form);
+    input.focus();
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const password = input.value; input.value = ''; submit.disabled = true;
+      try {
+        await quickFetch('/api/credentials/step-up/password', { method: 'POST', body: JSON.stringify({ password }) });
+        if (!quickRevealState || quickRevealState !== state) return;
+        await revealQuick();
+      } catch (error) {
+        if (!quickRevealState || quickRevealState !== state) return;
+        const retry = error.retryAfter ? ' 请在 ' + error.retryAfter + ' 秒后重试。' : '';
+        renderQuickUnlock((error.message || '验证失败') + retry, true);
+      }
+    });
+  }
+  function renderQuickItems() {
+    const state = quickRevealState;
+    if (!state) return;
+    state.body.textContent = '';
+    const intro = document.createElement('p'); intro.className = 'cherry-quick-reveal-message';
+    intro.textContent = '仅显示当前入口对应的真实 Key；60 秒无操作后自动关闭并清除。';
+    state.body.append(intro);
+    for (const item of state.items) {
+      const value = state.values.get(item.id);
+      if (typeof value !== 'string') continue;
+      const card = document.createElement('div'); card.className = 'cherry-quick-reveal-item';
+      const head = document.createElement('div'); head.className = 'cherry-quick-reveal-item-head';
+      const owner = document.createElement('span'); owner.className = 'cherry-quick-reveal-item-owner'; owner.textContent = item.ownerName || '';
+      const label = document.createElement('span'); label.className = 'cherry-quick-reveal-item-label'; label.textContent = item.label || '';
+      head.append(owner, label);
+      const code = document.createElement('code'); code.className = 'cherry-quick-reveal-value'; code.textContent = value;
+      const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'cherry-quick-reveal-secondary cherry-quick-reveal-copy'; copy.textContent = '复制';
+      copy.addEventListener('click', async () => {
+        try {
+          await quickCopyText(value); copy.textContent = '已复制';
+          setTimeout(() => { if (copy.isConnected) copy.textContent = '复制'; }, 1500);
+          resetQuickRevealTimer();
+        } catch { copy.textContent = '复制失败'; setTimeout(() => { if (copy.isConnected) copy.textContent = '复制'; }, 1500); }
+      });
+      card.append(head, code, copy); state.body.append(card);
+    }
+    resetQuickRevealTimer();
+  }
+  async function revealQuick() {
+    const state = quickRevealState;
+    if (!state || !state.items.length) return;
+    setQuickMessage('正在读取真实 Key…');
+    try {
+      const values = new Map();
+      for (let index = 0; index < state.items.length; index += 20) {
+        const slice = state.items.slice(index, index + 20);
+        const result = await quickFetch('/api/credentials/reveal', { method: 'POST', body: JSON.stringify({ items: slice.map((item) => item.ref) }) });
+        if (!quickRevealState || quickRevealState !== state) return;
+        result.items.forEach((entry, position) => { const target = slice[position]; if (target) values.set(target.id, entry.value); });
+      }
+      state.values = values;
+      renderQuickItems();
+    } catch (error) {
+      if (!quickRevealState || quickRevealState !== state) return;
+      if (error.code === 'STEP_UP_REQUIRED') renderQuickUnlock('查看授权已过期，请重新验证。');
+      else if (error.code === 'SETUP_REQUIRED') renderQuickSetup();
+      else renderQuickError(error.code === 'HTTPS_REQUIRED' ? '真实 Key 查看仅支持 HTTPS。' : (error.message || '读取真实 Key 失败'));
+    }
+  }
+  async function loadQuickReveal() {
+    const state = quickRevealState;
+    if (!state) return;
+    setQuickMessage('正在读取凭据…');
+    try {
+      const [itemsResult, security] = await Promise.all([quickFetch('/api/credentials/items'), quickFetch('/api/credentials/security')]);
+      if (!quickRevealState || quickRevealState !== state) return;
+      state.items = filterQuickItems(itemsResult.items || [], state.scope);
+      state.title.textContent = quickRevealTitle(state.scope, state.items);
+      if (!state.items.length) { setQuickMessage('没有找到当前入口对应的凭据。'); return; }
+      if (security.mode === 'direct' || (security.grant && security.grant.active)) await revealQuick();
+      else if (!security.passwordConfigured) renderQuickSetup();
+      else renderQuickUnlock('请输入二级密码；验证通过后显示当前入口对应的真实 Key。');
+    } catch (error) {
+      if (!quickRevealState || quickRevealState !== state) return;
+      renderQuickError(error.code === 'HTTPS_REQUIRED' ? '真实 Key 查看仅支持 HTTPS。' : (error.message || '读取凭据失败'));
+    }
+  }
+  function openQuickReveal(scope) {
+    if (!scope) { openStudioWebPanel('credentials'); return; }
+    closeQuickReveal();
+    ensureRealKeyHintStyles();
+    const backdrop = document.createElement('div'); backdrop.className = 'cherry-quick-reveal-backdrop';
+    const dialog = document.createElement('div'); dialog.className = 'cherry-quick-reveal'; dialog.setAttribute('role', 'dialog'); dialog.setAttribute('aria-modal', 'true'); dialog.setAttribute('aria-label', '查看真实 Key');
+    const head = document.createElement('div'); head.className = 'cherry-quick-reveal-head';
+    const title = document.createElement('div'); title.className = 'cherry-quick-reveal-title'; title.textContent = quickRevealTitle(scope, []);
+    const close = document.createElement('button'); close.type = 'button'; close.className = 'cherry-quick-reveal-close'; close.textContent = '关闭'; close.addEventListener('click', closeQuickReveal);
+    head.append(title, close);
+    const body = document.createElement('div'); body.className = 'cherry-quick-reveal-body';
+    dialog.append(head, body); backdrop.append(dialog); document.body.append(backdrop);
+    quickRevealState = { backdrop, dialog, body, title, scope, items: [], values: new Map(), hideTimer: null };
+    backdrop.addEventListener('mousedown', (event) => { if (event.target === backdrop) closeQuickReveal(); });
+    dialog.addEventListener('pointerdown', () => resetQuickRevealTimer());
+    dialog.addEventListener('keydown', () => resetQuickRevealTimer());
+    void loadQuickReveal();
+  }
+  document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && quickRevealState) closeQuickReveal(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden && quickRevealState) closeQuickReveal(); });
+  window.addEventListener('pagehide', () => { if (quickRevealState) closeQuickReveal(); });
+
+  function createRealKeyHint(scopeOrResolver) {
+    ensureRealKeyHintStyles();
+    const hint = document.createElement('div');
+    hint.className = 'cherry-web-real-key-hint';
+    hint.setAttribute('data-cherry-web-real-key-hint', '');
+    const text = document.createElement('span');
+    text.textContent = '此处显示或复制的是掩码/虚拟值，不是真实 Key。真实 API Key 需完成二级验证后才能查看或复制。';
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'cherry-web-real-key-open';
+    open.setAttribute('data-cherry-web-real-key-open', '');
+    open.textContent = '查看真实 Key（需二级验证）';
+    open.title = '在当前窗口完成二级验证并查看真实 Key';
+    open.addEventListener('click', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      let scope = scopeOrResolver;
+      if (typeof scopeOrResolver === 'function') {
+        try { scope = scopeOrResolver(); } catch { scope = null; }
+      }
+      openQuickReveal(scope);
+    });
+    hint.append(text, open);
+    return hint;
+  }
+
+  function protectCredentialInputs() {
+    const credentialLabels = /^(?:API 密钥|API Key|Access Key ID|Secret Access Key|WebDAV 密码)$/i;
+    for (const input of document.querySelectorAll('input')) {
+      const label = (input.getAttribute('aria-label') || input.placeholder || '').trim();
+      if (!credentialLabels.test(label)) continue;
+      if (input.getAttribute('autocomplete') !== 'new-password') input.setAttribute('autocomplete', 'new-password');
+      input.setAttribute('autocapitalize', 'off');
+      input.setAttribute('spellcheck', 'false');
+      input.setAttribute('data-lpignore', 'true');
+      input.setAttribute('data-1p-ignore', 'true');
+      input.setAttribute('data-bwignore', 'true');
+      input.setAttribute('data-protonpass-ignore', 'true');
+      if (input.type === 'password') {
+        input.type = 'text';
+        input.setAttribute('data-cherry-web-credential-guard', '');
+      }
+      if (input.hasAttribute('data-cherry-web-credential-guard')) input.style.setProperty('-webkit-text-security', 'disc');
+    }
+  }
+
+  function installRealKeyHints() {
+    protectCredentialInputs();
+    // Model provider API key field.
+    for (const field of document.querySelectorAll('[data-ui="settings.provider-field"]')) {
+      if (field.querySelector('[data-cherry-web-real-key-hint]')) continue;
+      const label = [...field.querySelectorAll('span')].find((element) => element.children.length === 0 && (element.textContent || '').trim() === 'API 密钥');
+      if (!label) continue;
+      const rect = field.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      field.append(createRealKeyHint(() => currentProviderScope()));
+    }
+    // Web search provider configs, file processing / MinerU / OCR, and S3 / WebDAV backup fields.
+    const backupScopes = {
+      'Access Key ID': { kind: 'backup', key: 'data.backup.s3.access_key_id' },
+      'Secret Access Key': { kind: 'backup', key: 'data.backup.s3.secret_access_key' },
+      'WebDAV 密码': { kind: 'backup', key: 'data.backup.webdav.pass' }
+    };
+    for (const row of document.querySelectorAll('[data-ui="ui.setting-row"]')) {
+      if (row.closest('[data-ui="settings.provider-field"]')) continue;
+      if (row.nextElementSibling?.hasAttribute('data-cherry-web-real-key-hint')) continue;
+      const rect = row.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) continue;
+      const inputs = [...row.querySelectorAll('input')];
+      const apiInput = inputs.find((input) => {
+        const apiLabel = (input.getAttribute('aria-label') || input.placeholder || '').trim();
+        return apiLabel === 'API 密钥' || apiLabel === 'API Key';
+      });
+      let scope = null;
+      if (apiInput && apiInput.value) {
+        if (location.pathname.includes('/settings/websearch')) scope = { kind: 'search' };
+        else if (location.pathname.includes('/settings/file-processing') || location.pathname.includes('/settings/ocr')) scope = { kind: 'file-processing' };
+      } else if (!apiInput) {
+        for (const [label, backupScope] of Object.entries(backupScopes)) {
+          const input = inputs.find((element) => element.getAttribute('aria-label') === label);
+          if (input && input.value) { scope = backupScope; break; }
+        }
+      }
+      if (!scope) continue;
+      row.insertAdjacentElement('afterend', createRealKeyHint(scope));
+    }
+  }
+
   function installStudioSettingsIntegration() {
     for (const list of document.querySelectorAll('[data-ui~="ui.menu-list"]')) {
       if (list.querySelector('[data-cherry-web-settings-group]')) continue;
@@ -680,6 +1012,7 @@
       else if (studioWebPanel.container && !studioWebPanel.container.isConnected) { closeStudioWebPanel(); }
     }
     syncStudioWebMenu();
+    installRealKeyHints();
   }
   document.addEventListener('DOMContentLoaded', () => {
     let mobileBackdrop = null;

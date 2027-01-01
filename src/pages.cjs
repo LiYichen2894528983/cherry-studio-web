@@ -31,6 +31,7 @@ function accountPage(view = '', theme = '') {
   const embed = view === 'backup' || view === 'service' ? view : '';
   return layout('Web 设置', `<section class="account"${embed ? ` data-embed="${embed}"` : ''}>
   <a href="/">← 返回工作台</a><h1>Web 设置</h1>
+  ${embed ? '' : '<p class="credentials-link"><a href="/credentials">真实密钥查看与安全设置 →</a></p>'}
   <div data-account-panel="service">
   <dl class="versions">
     <div><dt>当前上游基线</dt><dd id="baseline">—</dd></div>
@@ -112,4 +113,65 @@ function memoryPage(embed = false, theme = '') {
   </div>
 </section>`, '<link rel="stylesheet" href="/web/memory.css"><script src="/web/memory.js" defer></script>', theme);
 }
-module.exports = { loginPage, accountPage, memoryPage };
+function credentialsPage(embed = false, theme = '') {
+  const nav = embed ? '' : '<nav class="credentials-nav"><a href="/account">← Web 设置</a><a href="/">返回工作台</a></nav>';
+  return layout('真实密钥查看', `<section class="credentials${embed ? ' embedded' : ''}">
+  ${nav}
+  <h1>真实密钥查看</h1>
+  <p class="secondary">普通设置页仍然只显示掩码或虚拟句柄；只有在这里主动点击“显示/复制”时，才通过专用接口读取真实值。</p>
+  <div id="cred-security-status" class="cred-status" role="status">正在读取安全状态…</div>
+  <div class="cred-actions">
+    <button type="button" id="cred-refresh">刷新</button>
+    <button type="button" id="cred-lock" hidden>立即锁定</button>
+    <span id="cred-grant" class="secondary" role="status"></span>
+  </div>
+  <div id="cred-notice" class="cred-notice" role="status" hidden></div>
+  <div class="cred-panel" id="cred-password-panel">
+    <h2>二级密码</h2>
+    <p class="secondary" id="cred-password-help">尚未设置二级密码。设置后，每次查看真实密钥前需要先验证。</p>
+    <form id="cred-password-form" autocomplete="off">
+      <label for="cred-login-password">登录密码</label>
+      <input id="cred-login-password" type="password" autocomplete="current-password" required maxlength="256">
+      <div id="cred-current-password-row" hidden>
+        <label for="cred-current-password">当前二级密码</label>
+        <input id="cred-current-password" type="password" autocomplete="off" maxlength="256">
+      </div>
+      <label for="cred-new-password">新二级密码</label>
+      <input id="cred-new-password" type="password" autocomplete="new-password" required minlength="6" maxlength="256">
+      <label for="cred-confirm-password">再次输入新二级密码</label>
+      <input id="cred-confirm-password" type="password" autocomplete="new-password" required minlength="6" maxlength="256">
+      <div class="actions"><button type="submit" class="primary" id="cred-password-submit">设置二级密码</button></div>
+      <p class="secondary">至少 6 个字符，不能与登录密码相同；建议使用长口令。修改后所有临时授权立即失效；忘记时只能由服务器管理员在运维侧重置。</p>
+    </form>
+  </div>
+  <div class="cred-panel" id="cred-stepup-panel" hidden>
+    <h2>二次验证</h2>
+    <p class="secondary">验证通过后 <strong id="cred-ttl-label">5 分钟</strong>内可查看或复制真实密钥；到期、锁定或退出登录后需要重新验证。</p>
+    <form id="cred-stepup-form" autocomplete="off">
+      <label for="cred-stepup-password">二级密码</label>
+      <input id="cred-stepup-password" type="password" autocomplete="off" required maxlength="256">
+      <div class="actions"><button type="submit" class="primary" id="cred-stepup-submit">验证并解锁</button></div>
+      <p id="cred-stepup-state" role="status"></p>
+    </form>
+  </div>
+  <div class="cred-list-section">
+    <h2>凭据列表</h2>
+    <p class="secondary">默认只显示掩码。真实值只保留在当前页面的内存中，会在 30 秒无操作、窗口失焦、页面隐藏或授权到期后自动隐藏；不写入 URL、LocalStorage 或 IndexedDB。</p>
+    <div class="cred-filters">
+      <label for="cred-search">搜索凭据</label>
+      <input id="cred-search" type="search" placeholder="搜索服务商或凭据名称，例如 Tavily、MinerU、S3" autocomplete="off">
+      <div id="cred-category-filters" class="cred-category-filters" role="group" aria-label="凭据分类"></div>
+      <span id="cred-list-count" class="cred-list-count" role="status"></span>
+    </div>
+    <div id="cred-list" class="cred-list" aria-live="polite">正在读取凭据列表…</div>
+  </div>
+  <div class="cred-panel" id="cred-audit-panel">
+    <h2>最近安全审计</h2>
+    <p class="secondary">只记录操作结果与凭据定位信息，不记录真实 Key、密码或验证码。</p>
+    <div class="actions"><button type="button" id="cred-audit-refresh">刷新审计</button></div>
+    <ul id="cred-audit" class="cred-audit"></ul>
+  </div>
+</section>`, '<link rel="stylesheet" href="/web/credentials.css"><script src="/web/credentials.js" defer></script>', theme);
+}
+
+module.exports = { loginPage, accountPage, memoryPage, credentialsPage };

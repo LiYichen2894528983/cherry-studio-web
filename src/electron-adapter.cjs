@@ -712,9 +712,44 @@ function createAdapter() {
     })().catch(() => {}).finally(() => { credentialsRepairing = null; });
   }
 
+  // Raw, server-only readers for the credentials reveal registry. These never
+  // cross the RPC boundary: normal settings reads keep returning masks/handles.
+  const credentialPreferences = new Set([webSearch.preference, fileProcessingAuth.preference, ...sensitive]);
+  const credentialSource = {
+    async listProviders() {
+      const result = await call(invokeEvent(), 'data-api:request', { id: randomUUID(), method: 'GET', path: '/providers' });
+      if (!result || result.status >= 400) throw new HttpError(503, '无法读取模型服务配置');
+      const data = result.data;
+      return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+    },
+    async getProviderApiKeys(providerId) {
+      if (!entityId(providerId)) throw new HttpError(400, '服务商标识无效');
+      const result = await call(invokeEvent(), 'data-api:request', { id: randomUUID(), method: 'GET', path: '/providers/' + encodeURIComponent(providerId) + '/api-keys' });
+      if (!result || result.status >= 400) throw new HttpError(404, '模型服务密钥不存在');
+      return { keys: Array.isArray(result.data?.keys) ? result.data.keys : [] };
+    },
+    async getProviderAuthConfig(providerId) {
+      if (!entityId(providerId)) throw new HttpError(400, '服务商标识无效');
+      const result = await call(invokeEvent(), 'data-api:request', { id: randomUUID(), method: 'GET', path: '/providers/' + encodeURIComponent(providerId) + '/auth-config' });
+      if (!result || result.status >= 400) return null;
+      return result.data || null;
+    },
+    async readPreference(key) {
+      if (typeof key !== 'string' || !credentialPreferences.has(key)) throw new HttpError(400, '凭据配置项无效');
+      return await call(invokeEvent(), 'preference:get', key);
+    },
+    async listChannels() {
+      const result = await call(invokeEvent(), 'data-api:request', { id: randomUUID(), method: 'GET', path: '/agent-channels' });
+      if (!result || result.status >= 400) return [];
+      const data = result.data;
+      return Array.isArray(data) ? data : Array.isArray(data?.items) ? data.items : [];
+    }
+  };
+
   return {
     ...backups,
     memory,
+    credentialSource,
     isManagedAgentSession,
     autoArchive: {
       status: () => autoArchive.status(),

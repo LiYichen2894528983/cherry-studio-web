@@ -169,7 +169,14 @@
         field.value = String(text);
         field.style.cssText = 'position:fixed;left:0;top:0;opacity:0;pointer-events:none';
         field.setAttribute('readonly', '');
-        document.body.append(field);
+        // Radix dialogs/drawers trap focus inside their role="dialog" subtree.
+        // A temporary field appended to <body> would immediately lose focus (and
+        // the selection), making execCommand("copy") return true while copying
+        // nothing. Keep the field inside the active dialog when there is one.
+        const dialog = typeof previous?.closest === 'function'
+          ? previous.closest('[role="dialog"], [role="alertdialog"], [aria-modal="true"]')
+          : null;
+        (dialog || document.body).append(field);
         try {
           field.focus({ preventScroll: true });
           field.select();
